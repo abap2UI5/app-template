@@ -103,11 +103,13 @@ export const SITES = [
  * The guide is one file under the build-an-app skill (GUIDE_FILES[0]); until
  * 2026-11 it was the lower half of AGENTS.md, which a project made from an
  * older template still has - so both are read, and each only when it is
- * there. */
+ * there.
+ *
+ * Empty since 2026-11-28: its one row, z2ui5_cl_ui5_llm (1.148.0), left the
+ * framework and the guide. The mechanism stays for the next API the guide
+ * documents ahead of the template's floor. */
 export const GUIDE_FILES = ['.claude/skills/build-an-app/references/building-apps.md', 'AGENTS.md'];
-export const API_FLOORS = [
-  { symbol: 'z2ui5_cl_ui5_llm', since: '1.148.0' },
-];
+export const API_FLOORS = [];
 
 const olderThan = (a, b) => {
   const [x, y] = [a, b].map((v) => v.split('.').map(Number));
@@ -119,7 +121,7 @@ const olderThan = (a, b) => {
  *  Returns what was found, the optional places skipped, the distinct versions,
  *  and the problems - a missing required file, a required pattern that no
  *  longer matches, places that disagree. */
-export function readPinSites(root = ROOT) {
+export function readPinSites(root = ROOT, floors = API_FLOORS) {
   const problems = [];
   const found = [];
   const skipped = [];
@@ -160,7 +162,7 @@ export function readPinSites(root = ROOT) {
   }
   const guides = GUIDE_FILES.filter((f) => fs.existsSync(path.join(root, f)));
   if (distinct.length === 1) {
-    for (const api of API_FLOORS) {
+    for (const api of floors) {
       const where = guides.find((f) => fs.readFileSync(path.join(root, f), 'utf8').includes(api.symbol));
       if (where && olderThan(distinct[0], api.since)) {
         problems.push(

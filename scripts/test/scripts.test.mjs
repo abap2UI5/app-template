@@ -62,28 +62,31 @@ test('check-pin: a guide that documents an API newer than the pin is a problem',
   const { readPinSites, API_FLOORS } = await import('../check-pin.mjs');
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'a2ui5-pin-'));
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
-  const api = API_FLOORS[0];
+  // a made-up row: the table may be empty, the mechanism is what is tested
+  const api = { symbol: 'z2ui5_cl_ui5_example', since: '1.148.0' };
   fs.writeFileSync(path.join(dir, 'abaplint.jsonc'), '{ "dependencies": [ { "branch": "1.145.0" } ] }');
   fs.writeFileSync(path.join(dir, 'AGENTS.md'), `pinned to release tag \`1.145.0\`\n\n${api.symbol}=>create_claude( )\n`);
-  const stale = readPinSites(dir);
+  const stale = readPinSites(dir, [api]);
   assert.ok(stale.problems.some((p) => p.includes(api.symbol) && p.includes(api.since)), stale.problems.join('\n'));
 
   fs.writeFileSync(path.join(dir, 'abaplint.jsonc'), `{ "dependencies": [ { "branch": "${api.since}" } ] }`);
   fs.writeFileSync(path.join(dir, 'AGENTS.md'), `pinned to release tag \`${api.since}\`\n\n${api.symbol}=>create_claude( )\n`);
-  assert.deepEqual(readPinSites(dir).problems, []);
+  assert.deepEqual(readPinSites(dir, [api]).problems, []);
 
   // The guide is a file of its own now (the build-an-app skill's reference),
   // and AGENTS.md carries its essentials only - the check reads the guide
   // where it is, and names the file that documents the API.
   const { GUIDE_FILES } = await import('../check-pin.mjs');
   assert.ok(fs.existsSync(path.join(ROOT, GUIDE_FILES[0])), `${GUIDE_FILES[0]} is where check-pin looks for the guide, and it is not there`);
-  assert.ok(read(GUIDE_FILES[0]).includes(api.symbol), 'the mirrored guide no longer names the API the floor is declared for - drop the row');
+  for (const floor of API_FLOORS) {
+    assert.ok(read(GUIDE_FILES[0]).includes(floor.symbol), `the mirrored guide no longer names ${floor.symbol} - drop its row`);
+  }
   fs.writeFileSync(path.join(dir, 'abaplint.jsonc'), '{ "dependencies": [ { "branch": "1.145.0" } ] }');
   fs.writeFileSync(path.join(dir, 'AGENTS.md'), 'pinned to release tag `1.145.0`\n');
-  assert.deepEqual(readPinSites(dir).problems, []);
+  assert.deepEqual(readPinSites(dir, [api]).problems, []);
   fs.mkdirSync(path.dirname(path.join(dir, GUIDE_FILES[0])), { recursive: true });
   fs.writeFileSync(path.join(dir, GUIDE_FILES[0]), `${api.symbol}=>create_claude( )\n`);
-  assert.ok(readPinSites(dir).problems.some((p) => p.startsWith(GUIDE_FILES[0]) && p.includes(api.since)));
+  assert.ok(readPinSites(dir, [api]).problems.some((p) => p.startsWith(GUIDE_FILES[0]) && p.includes(api.since)));
 });
 
 test('check-pin: the three places name one release, and the gate passes', () => {
