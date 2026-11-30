@@ -30,13 +30,16 @@ sample is gated, a snippet is a copy somebody has to keep in step.
 - Without it: [SAMPLES.md](https://github.com/abap2UI5/samples/blob/main/SAMPLES.md)
   is the same catalogue as a page.
 
-**The same question for a dialog, a table layout the user saves, a selection
-screen or a lock: the addons.** They are finished classes in repositories of
-their own under [abap2UI5-addons](https://github.com/abap2UI5-addons) —
-`z2ui5_cl_popup_to_confirm` and its siblings in popups, for one. The catalogue
-for agents is <https://abap2ui5-addons.github.io/llms.txt> (as data:
+**Build the app from the framework alone first — no dependency beyond
+abap2UI5.** A question is `message_box_display( )`, a dialog or a value help
+is `popup_display( )` with a fragment of your own (guide §6). Addons are for
+the larger feature: when a requirement grows into a project of its own — a
+table layout the user saves, select-options with variants, a lock held across
+roundtrips, a classic report with selection screen — check the catalogue
+under [abap2UI5-addons](https://github.com/abap2UI5-addons) before writing it:
+<https://abap2ui5-addons.github.io/llms.txt> (as data:
 <https://abap2ui5-addons.github.io/addons.json>). An addon is a separate
-abapGit install; in a project made from app-template,
+abapGit install, so name it; in a project made from app-template,
 `npm run add-addon -- <repo>` registers it so abaplint resolves its classes
 (guide §6 and §9).
 
@@ -95,10 +98,18 @@ the guide — read the section before you rely on the line.
 - **The app checks its own authorizations** at the top of `main`.
 - Validate with the abap2UI5-linter
   (`npm run check:abap2ui5`, or `npm run check:abap2ui5:fast` without the
-  render gate); iterate without a SAP
-  system via the mcp-server (`deploy_app` → `build_backend` → `run_app`,
-  then `interact_app` to drive the event branch and `run_unit_tests` for
-  the class's own test double — guide §9 has the tooling and the double).
+  render gate).
+- **With the mcp-server connected, run the app before you hand it over.** A
+  green lint and a screenshot say the view is right; they say nothing about
+  what an event does. `verify_app` validates, deploys, builds and boots in
+  one call (`deploy_app` → `build_backend` → `run_app` are its stages). Then
+  fire **every event the app handles** once: `app_start` and `app_act` fill
+  fields and fire an event by name and answer with the next screen as data,
+  `interact_app` does the same by clicking in a headless browser. No SAP
+  system is needed. `run_unit_tests` runs the class's own test double
+  (guide §9 has the tooling and the double). If the run cannot be done -
+  no server, a build that fails for a reason outside the class - say so in
+  the report and name the events nobody fired.
 - Before you finish, go through sections 1 and 2 of the `abap-check` skill —
   the abapGit round trip and activation. They catch what a green lint does
   not; its other sections are for the cases their headings name.
