@@ -228,7 +228,7 @@ write the right-hand side:
 | `client->get( )-event`, `get( )-t_event_arg` | `client->get_event( )`, `client->get_event_arg( )` (§5) |
 | `_event_client( )` | `follow_up_action( )` (§5) |
 | `nav_app_leave( client->get_app( client->get( )-s_draft-id_prev_app_stack ) )` | `client->nav_app_leave( )` (§7) |
-| `z2ui5_cl_pop_to_confirm` and the other `z2ui5_cl_pop_*` | `z2ui5_cl_popup_*` of the popups addon (§6) |
+| `z2ui5_cl_pop_to_confirm` and the other `z2ui5_cl_pop_*` | `client->message_box_display( )` for a question, `client->popup_display( )` for a dialog of your own (§6) |
 | `z2ui5_cl_util=>…` | no longer in the framework and no API for apps — write the few lines yourself |
 
 Every replaced name with old and new code:
@@ -263,7 +263,7 @@ is judged by every rule that needs no view.
 ### An addon class the lint gate does not find (§6, §9)
 
 - **`npm run add-addon -- <repo>`** in a project made from app-template
-  (`popups`, `range-filter`, …): registers an addon, and what it depends on,
+  (`range-filter`, `layout-management`, …): registers an addon, and what it depends on,
   in the dependencies of `abaplint.jsonc`, so the lint gate resolves its
   classes. Without it a call to an addon class ends in "Class ... not found" —
   which says the gate does not know the addon, not that the class is wrong.
