@@ -5,12 +5,13 @@
 **Gate: this repo**, and it is the section with the widest hole. The private
 `class_constructor` is `check:abapgit` — and, since 2026-08-30, `abap2ui5lint`'s
 `class-constructor-visibility` as well, which is what carries it to a consumer
-whose only gate is `npx @abap2ui5/linter`. `LOCAL FRIENDS` is
-`npm run check_visibility` and stays here: it needs the test class and the main
-class read together, which the linter does not do. Neither is an abaplint rule
-— measured against 2.120.24 with 73 rules on and a control probe (see above),
-both produce zero findings, which is why they are on the upstream shortlist
-rather than reimplemented there. Generic types on older releases are **abaplint —
+whose only gate is `npx @abap2ui5/linter`. `LOCAL FRIENDS` is abaplint's
+`check_syntax` for methods, attributes, constants and class-data, and
+`npm run check_visibility` for the `TYPES` and `ALIASES` it does not report
+(measured on 2.120.125, 2026-11-29 - the gate was narrowed to those two that
+day); it needs the test class and the main class read together, which the
+linter does not do. Against 2.120.24 neither was an abaplint finding, which is
+why both went on the upstream shortlist rather than into the linter. Generic types on older releases are **abaplint —
 `downport`, `fully_type_itabs`, `cloud_types`** where a repository enables
 them; the app-template core does, the sample repositories do not yet.
 
@@ -20,8 +21,10 @@ a `CLASS-METHODS class_constructor.` in a `PRIVATE SECTION` is *"CLASS_CONSTRUCT
 must be declared in the public section"*, and a test class calling a
 PROTECTED method of the global class without `LOCAL FRIENDS` is *"Method … is
 protected and cannot be accessed"*. So the upstream shortlist entry above is
-closed, and the two repository scripts are belt and braces for whoever pins
-an older abaplint. What is still nobody's upstream is in the `**Backlog:**`
+closed for methods and attributes; the two visibility scripts read only what
+abaplint 2.120.125 still misses - a private or protected `TYPES`, and an
+`ALIASES` called through a reference (backlog
+abaplint-syntax-private-types-access). What is still nobody's upstream is in the `**Backlog:**`
 lines below — each names an item under `backlog/items/`, written to be filed
 against abaplint, since a rule about ABAP as a language belongs there and not
 in the abap2UI5 linter (which keeps the abap2UI5-specific checks).
@@ -31,12 +34,12 @@ in the abap2UI5 linter (which keeps the abap2UI5-specific checks).
 | Trap | Rule |
 |---|---|
 | **`class_constructor` must be in the PUBLIC SECTION** | ABAP requires it; the class pool does not activate otherwise. abaplint's `constructor_visibility_public` only looks at the instance `constructor` — verified: a `CLASS-METHODS class_constructor.` in a `PRIVATE SECTION` produces no finding. This is why `z2ui5_cl_ui5_srv_message` fills `ct_box_type` lazily in `box_resolve( )` instead of in a static constructor (#2547) — see the comment on the attribute. Gated by `check:abapgit`, and by `abap2ui5lint`'s `class-constructor-visibility` |
-| **`CREATE DATA … TYPE HANDLE` takes a data object, not a method call** | `CREATE DATA lr TYPE HANDLE cl_abap_structdescr=>create( lt_comp ).` is "No method can be specified in the current position" on a system - the operand has to be a variable holding the descriptor. abaplint parses the call as an expression and the transpiler runs it, so a test class shipped this way through every gate and a user's system reported it (2026-09-02, `ltcl_app_shapes` in `z2ui5_cl_ui5_srv_model`). Gated by `check:atc` (`handle_call`): a `TYPE HANDLE` operand with a `(` in it. Upstream from abaplint 2.120.65 on (abaplint/abaplint#4356): the operand is a plain data object in the `CREATE DATA` grammar, so a call there is a `parser_error` |
-| **`->*` needs a data reference variable in front of it** | `result = row_ref( iv_name )->*.` is a syntax error on 7.50 - the dereferencing operator takes a reference variable, not the result of a functional method call or a constructor expression; hoist the reference into its own variable and dereference that. abaplint parses the chain at `syntax.version` v750 and the transpiler runs it, so the line was green through every gate here and a user on SAP_ABA 750 SP33 reported it (#2722, `ltcl_00_base~row` in `z2ui5_cl_ui5_srv_model` - the same test class `handle_call` came from). Gated by `check:atc` (`deref_call`): a `)` directly in front of a `->*`. Measured on a 7.58 system (2026-10-03): `get_ref( )->*` and `CAST ty( … )->*` are fine there, `NEW ty( … )->*` is a syntax error even there. Upstream from abaplint 2.120.66 on (abaplint/abaplint#4361): a `->*` directly after a method call is a `parser_error` below v756, and from 2.120.68 on (abaplint/abaplint#4371) `check_syntax` reports `NEW ty( … )->*` in every release |
+| **`CREATE DATA … TYPE HANDLE` takes a data object, not a method call** | `CREATE DATA lr TYPE HANDLE cl_abap_structdescr=>create( lt_comp ).` is "No method can be specified in the current position" on a system - the operand has to be a variable holding the descriptor. abaplint parses the call as an expression and the transpiler runs it, so a test class shipped this way through every gate and a user's system reported it (2026-09-02, `ltcl_app_shapes` in `z2ui5_cl_ui5_srv_model`). Gated by abaplint — `parser_error`, from 2.120.65 on (abaplint/abaplint#4356): the operand is a plain data object in the `CREATE DATA` grammar. `check:atc` (`handle_call`, a `TYPE HANDLE` operand with a `(` in it) decided it until 2026-11-29 and is gone - measured on 2.120.125 against `abaplint.jsonc` and `abap_service.jsonc` |
+| **`->*` needs a data reference variable in front of it** | `result = row_ref( iv_name )->*.` is a syntax error on 7.50 - the dereferencing operator takes a reference variable, not the result of a functional method call or a constructor expression; hoist the reference into its own variable and dereference that. abaplint parses the chain at `syntax.version` v750 and the transpiler runs it, so the line was green through every gate here and a user on SAP_ABA 750 SP33 reported it (#2722, `ltcl_00_base~row` in `z2ui5_cl_ui5_srv_model` - the same test class `handle_call` came from). Measured on a 7.58 system (2026-10-03): `get_ref( )->*` and `CAST ty( … )->*` are fine there, `NEW ty( … )->*` is a syntax error even there. Gated by abaplint, from 2.120.66 on (abaplint/abaplint#4361): a `->*` directly after a method call is a `parser_error` below v756, and from 2.120.68 on (abaplint/abaplint#4371) `check_syntax` reports `NEW ty( … )->*` in every release. `check:atc` (`deref_call`, a `)` directly in front of a `->*`) decided it until 2026-11-29 and is gone - measured on 2.120.125: a call, `REF #( … )->*` and `NEW ty( … )->*` are all reported at v750, `CAST ty( … )->*` is not (fine on the 7.58 above) |
 | **`setup( )` / `teardown( )` cannot be called directly** | *The special method "TEARDOWN" cannot be called directly.* Two test classes in abap2UI5-addons/abap-cloud-gui had `setup( )` call `teardown( )` to clear their table rows first. A 7.58 SYNTAX_CHECK refused both (2026-10-04, fixed in abap2UI5-addons/abap-cloud-gui#9). The same holds for `class_setup` / `class_teardown`. Put the shared code into a method of its own and call that from both. Upstream from abaplint 2.120.68 on (abaplint/abaplint#4372): `check_syntax` reports the call in a `FOR TESTING` class, with or without `me->`, through the class name and as `CALL METHOD` |
 | **`super->` calls only the method it stands in** | *SUPER-> can only be used to call the previous implementation of the same method.* `z2ui5_cl_rap_worklist->load_data` called `super->get_where_clause( )` to get the WHERE without its own redefinition of that method (2026-10-04, 7.58, fixed in abap2UI5-addons/rap-ext#19). Give the superclass a second, non-redefined method that returns the base value, and call that instead. Upstream from abaplint 2.120.68 on (abaplint/abaplint#4368): `check_syntax` reports it, also in a method that is no redefinition, while an alias of the same method stays allowed |
-| **A test class touching PRIVATE/PROTECTED members needs `CLASS <global> DEFINITION LOCAL FRIENDS <ltcl>.`** | Same failure mode, and it reaches users: `ltcl_rtti` got to `main` without it and had to be repaired (`cadfb7ae`), and #2146 is a user reporting a shipped test class that calls the PROTECTED `request_json_to_abap`. The transpiler makes every member a plain JS property, so `npm run unit` is green on a class pool the system rejects. Gated by `npm run check_visibility` |
-| **A PRIVATE/PROTECTED member is out of reach for every OTHER class** | *Field "MV_SESSION_STICKY" is unknown* — four times on a user's system (2026-09-23): the attribute sat in the PRIVATE SECTION of `z2ui5_cl_ui5_handler` while `z2ui5_cl_ui5_http_handler` wrote it, `z2ui5_cl_ui5_action` read it and the action's test class set it. abaplint's `check_syntax` did not check attribute visibility then and the transpiler makes every member a JS property, so `npm run check`, `npm run unit` and every gate were green; `check_visibility` only compares a test class with its OWN class under test. Make the member PUBLIC (`READ-ONLY` where only the owner writes it) — `LOCAL FRIENDS` is no fix here, it only reaches local classes of the owner's own pool. Gated by `npm run check:members`: `ref->member` resolved through a method-local declaration, a parameter or an attribute, and `class=>member`; friends, subclasses and friend interfaces are legal. Upstream from abaplint 2.120.67 on (abaplint/abaplint#4362): `check_syntax` reports a PRIVATE/PROTECTED attribute or constant of another class as well |
+| **A test class touching PRIVATE/PROTECTED members needs `CLASS <global> DEFINITION LOCAL FRIENDS <ltcl>.`** | Same failure mode, and it reaches users: `ltcl_rtti` got to `main` without it and had to be repaired (`cadfb7ae`), and #2146 is a user reporting a shipped test class that calls the PROTECTED `request_json_to_abap`. The transpiler makes every member a plain JS property, so `npm run unit` is green on a class pool the system rejects. Gated by abaplint — `check_syntax` (methods, attributes, constants, class-data; measured on 2.120.125) and `npm run check_visibility` for the `TYPES` and `ALIASES` it does not report |
+| **A PRIVATE/PROTECTED member is out of reach for every OTHER class** | *Field "MV_SESSION_STICKY" is unknown* — four times on a user's system (2026-09-23): the attribute sat in the PRIVATE SECTION of `z2ui5_cl_ui5_handler` while `z2ui5_cl_ui5_http_handler` wrote it, `z2ui5_cl_ui5_action` read it and the action's test class set it. abaplint's `check_syntax` did not check attribute visibility then and the transpiler makes every member a JS property, so `npm run check`, `npm run unit` and every gate were green; `check_visibility` only compares a test class with its OWN class under test. Make the member PUBLIC (`READ-ONLY` where only the owner writes it) — `LOCAL FRIENDS` is no fix here, it only reaches local classes of the owner's own pool. Gated by abaplint, from 2.120.67 on (abaplint/abaplint#4362): `check_syntax` reports a PRIVATE/PROTECTED method, attribute or constant of another class, friends and subclasses honoured (measured on 2.120.125). `npm run check:members` keeps the `TYPES` and `ALIASES` it does not report: `ref->member` resolved through a method-local declaration, a parameter or an attribute, and `class=>member`; friends, subclasses and friend interfaces are legal |
 | **A local type of the class pool types only the PRIVATE SECTION** | The types, classes and interfaces of `<class>.clas.locals_def.abap` (CCDEF) are read before the global class, but only its PRIVATE SECTION may use them - a PUBLIC or PROTECTED attribute, parameter or type built on one is a syntax error on the system. abaplint 2.120.75 resolves the type and reports nothing (measured 2026-10-24, v750 and ABAP Cloud), and the transpiled unit run is green. abap-cloud-gui's report2cloud met it with the globals of a report typed with its local classes - it makes them private attributes (`planLocalTypes( )`). Move the type into the public section of the global class, or the component into its PRIVATE SECTION. Upstream from abaplint 2.120.108 on (abaplint/abaplint#4572): `check_syntax` reports a type, class or interface of the class pool's locals in the PUBLIC or PROTECTED SECTION |
 
 
@@ -164,6 +167,26 @@ v750 or v702, `check_syntax` reports the first shape (below v756), and from
   expressions there are not measured yet. More sites from the same run,
   since fixed: two in sapgui (abap2UI5-addons/sapgui#8) and one in rap-ext
   (abap2UI5-addons/rap-ext#19).
+
+### A table expression as the target of INSERT ... INTO TABLE
+
+- **`INSERT x INTO TABLE itab[ 1 ]-comp.` is a syntax error on a current
+  release, not only through the downport.** abap2UI5/samples-controls#311
+  wrote it in three sample classes, assuming only 7.02 objected; after a
+  pull into an 8.16 system all three failed: *"ITAB[ is not a field name."*
+  with a literal index, *"Invalid syntax for an association."* with a
+  computed one (`itab[ index + 1 ]-comp`). abap2UI5/samples-controls#312
+  went back to `ASSIGN itab[ i ] TO <row>.` then
+  `INSERT ... INTO TABLE <row>-comp.` - with a declared field symbol and an
+  `UNASSIGN` before each `ASSIGN` inside a loop, since a failed `ASSIGN`
+  keeps the previous row. abaplint 2.120.126 reports the same target for
+  `APPEND` (*"APPEND, table expression not allowed in target"*) but not for
+  `INSERT`; `COLLECT`, `SORT`, `DELETE ... WHERE` and `MODIFY TABLE` on
+  `itab[ ]-comp` are accepted too and not measured on a system yet. A
+  writable expression stays fine: `itab[ 1 ]-comp = ...`,
+  `CLEAR itab[ 1 ]-comp`.
+
+**Backlog:** abaplint · abaplint-syntax-insert-into-table-expression
 
 ### Release-gated ABAP SQL — the syntax version switch does not gate it
 
@@ -344,7 +367,10 @@ typed rules skip it, which hid the second shape on the first try).
   table-maintenance's `z2ui5_cl_tm_pop` - *"The type "N(6)" of "DFIES->LENG"
   is not compatible with the type "STRING" of "V""*, three times (`3751aca`).
   Pass a string: `v = |{ CONV i( dfies->leng ) }|` (the `CONV i` also drops
-  the leading zeros of the NUMC).
+  the leading zeros of the NUMC). `check_syntax` reports both shapes from
+  abaplint/abaplint#4793 on (merged 2026-11-30, after 2.120.126): a data
+  object passed to a by-reference IMPORTING parameter of a complete,
+  incompatible elementary type.
 - **Literals joined with `&` are one literal, and a literal holds 255
   characters.** A `CONSTANTS c_view TYPE string VALUE` of eleven short
   backquoted parts joined with `&` in the test classes of
@@ -353,9 +379,99 @@ typed rules skip it, which hid the second shape on the first try).
   was canceled"* (abap2UI5-addons/layout-management `5b1c8b7`). Every part
   is short and every line passes; the system checks the joined literal. `&&`
   has no limit but is not allowed in a `CONSTANTS ... VALUE` - build the text
-  in a method with `&&`.
+  in a method with `&&`. `check_syntax` reports the joined length from
+  abaplint/abaplint#4823 on (merged 2026-11-27, not yet in a release).
 
-**Backlog:** abaplint · abaplint-method-parameter-not-compatible, abaplint-literal-operator-length
+The first of the two is `check_syntax` since abaplint/abaplint#4793 (merged
+2026-11-30, in 2.120.127): *"The type "p LENGTH 8 DECIMALS 2" of "iv_y" is not
+compatible with the type "f" of "y", passed by reference"* - measured the same
+day on the shape of the next section. A repository on an older abaplint still
+lets it through.
+
+### Seven activation errors from one pull of abap-util (2026-11-30)
+
+One pull of abap-util, business-api and pdf-forms into a system, all green in
+CI (abaplint at v750, v702 and ABAP Cloud, the transpiled unit tests). Each
+shape was measured afterwards against abaplint **2.120.127** with every rule on
+(`abaplint --default`) and a control finding firing; only the first is caught
+there. Fixed in abap-util/abap-util#147, #148, abap-util/business-api#22 and
+abap2UI5-addons/pdf-forms#15, #16.
+
+- **A by-reference formal `TYPE f` given a `p`.** `text_draw( y = element-y )`,
+  `y TYPE f`, `element-y TYPE p LENGTH 8 DECIMALS 2` - *not compatible*. Pass
+  `CONV f( element-y )`. `check_syntax` reports it from 2.120.127 on (above).
+- **`PARAMETER-TABLE` / `EXCEPTION-TABLE` take a variable.**
+  `CALL METHOD (cls)=>(meth) PARAMETER-TABLE VALUE abap_parmbind_tab( ... )` and
+  `CALL FUNCTION fm ... EXCEPTION-TABLE VALUE abap_func_excpbind_tab( ... )` -
+  *"." or "EXCEPTION-TABLE ..." expected after "VALUE"*. Build the table in a
+  variable first. Six sites in two repositories.
+- **A component named `space` in a `CONSTANTS` structure.** *"," expected after
+  "STRING"*, *Compilation was canceled* - and the same two errors for every
+  class that uses the constant, reported at the line of the declaring class.
+  Five classes failed for one component name. Renamed (`spacer`); the value
+  stayed, so nothing stored changed.
+- **`NUMBER = USER` on a field symbol `TYPE any`** - *Format directive "NUMBER"
+  cannot be applied to the embedded expression*. The option is checked
+  against the static type; type the field symbol `TYPE p` (or `numeric`).
+- **`TABLES` takes a standard table** - also in a dynamic `CALL FUNCTION lv_fm`,
+  whose module the check does not need: *"<ROWS>" is not a "STANDARD TABLE"*
+  for a field symbol `TYPE ANY TABLE`. Assign a second one `TYPE STANDARD TABLE`.
+- **`d` is not a `csequence`** - `cl_abap_dyn_prg=>quote( iv_date )`: *The type
+  "D" ... is not compatible with the type "CSEQUENCE"*. `csequence` is `c` and
+  `string`; pass `CONV string( )`.
+- **A private type in a test class's definition** - *Access to private type
+  "TY_T_FM_PARAM" is not allowed* for `METHODS interface RETURNING VALUE(result)
+  TYPE zcl=>ty_private`, although `LOCAL FRIENDS` was there: after the
+  definition, and the friendship counts from its statement on. Declare the
+  test class `DEFINITION DEFERRED` and the friendship before its definition.
+  abaplint misses private `TYPES` altogether, and `check_visibility` misses
+  this shape too: it reads the uses in the implementation, not the signatures
+  of the definition.
+
+And three field names that only a system can check, since business-api has no
+dependency with the logistics types (they are void, section 6): `RL03T-ALTME`
+(the unit of a transfer order is `LTAP-ALTME`), `BAPIHUITMUNPACK-LOWER_LEVEL_EXID`
+(`UNPACK_EXID`), `BAPI_MARA-GROSS_WT` (the gross weight is `BAPI_MARM-GROSS_WT`,
+per unit of measure). No rule can help there; only an activation can.
+
+**Backlog:** abaplint · abaplint-syntax-dynamic-call-table-expression, abaplint-syntax-component-named-space, abaplint-syntax-format-option-generic-operand, abaplint-syntax-tables-parameter-standard-table, abaplint-syntax-date-to-csequence, abaplint-syntax-private-types-access
+
+### Four more from a pull of ui-toolkit the same day (2026-11-30)
+
+A pull of abap2UI5-addons/ui-toolkit `main` into a system running abap2UI5's
+`main`, green in its CI (abaplint v750 and ABAP Cloud, the 702 gate, the
+abap2UI5-linter, the rename, 535 transpiled unit tests). Measured afterwards
+against abaplint **2.120.127** with every rule on (`abaplint --default`), one
+isolated class per shape, a control finding firing: none of the four is
+caught. Fixed in abap2UI5-addons/ui-toolkit#14.
+
+- **Strict SQL takes commas in every list - also when there is none.** The
+  repository had moved its SQL from 7.02 form to strict form the day before
+  by adding `@` to the host variables and keeping the lists:
+  `SELECT sprsl sptxt FROM (tab) WHERE spras = @sy-langu INTO ...` - *The
+  elements in the "SELECT LIST" list must be separated using commas*;
+  `ORDER BY arbgb msgnr`, `GROUP BY arbgb msgnr` - *"MSGNR" is not allowed
+  here*. Seven statements in four classes. abaplint refuses a list that mixes
+  the forms (`SELECT a b, c`, #2871 since 2023), not one without any comma,
+  and never looks at `GROUP BY` / `ORDER BY`. The 702 downport writes the
+  classic form again from the `@` form, so the 702 lint is blind to it too.
+  Write `SELECT a, b ... GROUP BY a, b ORDER BY a, b INTO ... UP TO @n ROWS.`
+- **`SELECT * INTO TABLE` needs the line of the table.** A target table of
+  `INCLUDE TYPE dbtab` plus a column of the app (`selkz`) - *The types for the
+  database table and work area (or internal table) are not compatible*. Write
+  `INTO CORRESPONDING FIELDS OF TABLE`.
+- **A deep line converts only into a compatible one.** `result = heads( )`
+  with `heads( )` returning a table of a database table that has a `STRING`
+  column and `result` a table of its rows plus two columns - *The result type
+  of the functional method cannot be converted into the type of RESULT*. Flat
+  lines would convert by fragments; a string makes the line deep, and deep
+  lines must be compatible. Copy row by row with `MOVE-CORRESPONDING`.
+- **`TABLES` takes a standard table** - the entry above, again: the addon
+  vendors a renamed copy of the same utility method, taken before the master
+  was fixed. A fix in a vendored utility has to reach every copy (abap-util's
+  `sync-check` lists them).
+
+**Backlog:** abaplint · abaplint-syntax-strict-sql-lists-without-commas, abaplint-syntax-select-into-incompatible-table, abaplint-syntax-deep-table-not-convertible, abaplint-syntax-tables-parameter-standard-table
 
 ### Do not depend on DDIC objects that are not everywhere
 

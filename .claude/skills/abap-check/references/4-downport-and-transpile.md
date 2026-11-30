@@ -11,7 +11,7 @@ transpiled to JS (`npm run auto_transpile`), and is linted against
 `check:standard` and `check:cloud`. A construct can be valid ABAP and still
 break one of those four.
 
-**Backlog:** open-abap · runtime-packed-copy-precision, runtime-packed-round-half-away, core-seo-interface-implem-get-all, runtime-alpha-in-width, runtime-importing-copy-by-type-name, runtime-create-object-classic-exceptions, runtime-default-inherited-constant, core-serialize-object-identity, core-deserialize-nested-data-ref, transpiler-new-data-type-components, transpiler-case-type-without-into, transpiler-raise-resumable, transpiler-super-constructor-root-class, runtime-absolute-class-name, transpiler-ref-with-type, transpiler-let-field-symbol, core-abap-matcher-create, transpiler-void-superclass
+**Backlog:** open-abap · runtime-packed-round-half-away, core-seo-interface-implem-get-all, runtime-alpha-in-width, runtime-importing-copy-by-type-name, runtime-create-object-classic-exceptions, runtime-default-inherited-constant, core-serialize-object-identity, core-deserialize-nested-data-ref, transpiler-new-data-type-components, transpiler-raise-resumable, transpiler-super-constructor-root-class, runtime-absolute-class-name, transpiler-ref-with-type, transpiler-let-field-symbol, core-abap-matcher-create, transpiler-void-superclass
 
 - **A test guarded with `IF sy-sysid = 'ABC'. RETURN.` never runs under `npm run unit`** -
   `ABC` is the fixed `sy-sysid` of `@abaplint/runtime`, so the guard is a Node skip in
@@ -44,11 +44,12 @@ break one of those four.
   was green minutes before and after. So a unit test that fails once and
   passes on the re-run, with that stack, is this and not the change under
   test. A test that needs a clock should take a literal stamp or a whole hour
-  (those copy exactly) rather than `time_get_timestampl( )`, until the two
-  fixes land; the production sweep on the node runtime is exposed the same way,
-  about two in sixty thousand sweeps. The GET TIME STAMP half is fixed upstream
-  (abaplint/transpiler#2012, `@abaplint/runtime` 2.14.11; the lock here is still on
-  2.14.5); the copy half is backlog item runtime-packed-copy-precision.
+  (those copy exactly) rather than `time_get_timestampl( )` on a runtime
+  older than the two fixes; the production sweep on such a node runtime is
+  exposed the same way, about two in sixty thousand sweeps. Both halves are
+  fixed upstream: GET TIME STAMP with abaplint/transpiler#2012
+  (`@abaplint/runtime` 2.14.11), the copy with #1962 (2.14.41, the lock here
+  since 2026-11).
 
 - **Never put a 7.02 built-in function inside a table-expression key.** This is
   the sharpest case in this section, because all four checks were green and a
@@ -73,19 +74,22 @@ break one of those four.
   `temp1 = to_upper( x ).` plus `READ TABLE tab WITH KEY k = temp1`, so the
   table-expression shape is safe at the version this repository builds with -
   measured on it, and `check:downport` no longer reports that shape.
-  **Gate:** `npm run check:downport` over `src/` keeps the two positions an
-  author writes 7.02-ready themselves, which the downport passes through as
-  they stand: a `WITH [TABLE] KEY` operand and an internal-table `WHERE`.
-  abaplint's `check_syntax` reports the `READ TABLE … WITH [TABLE] KEY` one
-  below 7.40 as well (abaplint/abaplint#4432, merged 2026-10-12, from this
-  catalogue) from 2.120.76 on, pinned here; the `WHERE` positions
-  and the predicate operand stay this gate's alone.
+  **Gate:** abaplint's `check_syntax` at v702 reports the `READ TABLE …
+  WITH [TABLE] KEY` operand (abaplint/abaplint#4432, from this catalogue,
+  2.120.76) and the predicate operand below (#4811) - in the 702 lint of
+  `npm run downport`, which fails on them. `npm run check:downport` over
+  `src/` keeps what it does not report on 2.120.125 (measured 2026-11-29):
+  an internal-table `WHERE` of `LOOP AT` / `DELETE` / `MODIFY` and the key of
+  `DELETE TABLE … WITH TABLE KEY` (backlog
+  abaplint-syntax-builtin-in-itab-where-702).
   **A third position, same cause: the operand of a predicate expression.**
   `condense( val ) IS INITIAL` answers `Unexpected operator "IS"` on 7.02 —
   the name is only read as a function where a string expression is allowed,
   and the compiler falls back to reading it as a method call (bit us in
-  `z2ui5_cl_ui5_handler=>request_parse_body`, 2026-09-16). Same fix, same
-  gate: a variable on the line above, `npm run check:downport`.
+  `z2ui5_cl_ui5_handler=>request_parse_body`, 2026-09-16). Same fix: a
+  variable on the line above. `check:downport` decided it until 2026-11-29;
+  abaplint's v702 `check_syntax` reports it now ("cannot be the operand of IS
+  INITIAL").
 - **An object name over 25 characters breaks the namespace rename.** There is a
   fourth target, and it is easy to forget because nothing in `src/` mentions it:
   `build-rename.yaml` produces the `rename_<name>` branches for a consumer who
@@ -93,9 +97,13 @@ break one of those four.
   `^z2ui5(.*)$` → `<namespace>$1`. The placeholder the PR gate renames to,
   `znamespace`, is the **worst case the workflow allows** — 10 characters, five
   more than `z2ui5` — so an object name of 27 characters becomes 32 and ABAP's
-  30-character limit refuses it. abaplint stops the whole rename with a bare
-  `Error: Name not allowed` and no file name, so the message does not say which
-  object it choked on; the line above it in the output does.
+  30-character limit refuses it. abaplint up to 2.120.126 stops the whole
+  rename with a bare `Error: Name not allowed` and no file name, so the message
+  does not say which object it choked on; the line above it in the output does.
+  From abaplint/abaplint#4810 on (merged 2026-11-29, after 2.120.126) it
+  checks every new name before renaming anything and lists each one that is
+  too long, with type, old and new name and the limit; there is still no
+  option to shorten one (backlog item abaplint-rename-name-over-30).
   **Every object name in `src/` must be 25 characters or less.** The rule is
   written down in `.github/abaplint/rename.jsonc`'s own header — and it is worth
   reading that file before adding an object, because the only place the budget
@@ -108,30 +116,32 @@ break one of those four.
   how long either is, and abaplint over `src/` is green because the name is
   legal until it is renamed. **Gate: `npm run rename`**, which `abaplint.yaml`
   runs last for exactly this reason.
-- **Never pass `REF #( <fs> )` of a generically typed field symbol as an
-  operand.** `bind( REF #( <tab> ) )` with `<tab> TYPE STANDARD TABLE` is valid
-  at v750; the downport lowers the operand-position `REF #( )` into
-  `DATA temp17 LIKE REF TO <tab>.` plus `GET REFERENCE OF <tab> INTO temp17`,
-  and a 7.02–7.4x system refuses the declaration - *"The field "<TAB>"
-  specified under LIKE either does not have a type or has a generic type"*,
-  the whole class pool with it. Found in two test classes,
-  `z2ui5_cl_ui5_srv_bind` and `z2ui5_cl_ui5_srv_model` (2026-09-23). Every
-  check was green: the source is valid, the transpiled suite runs v750, and
-  abaplint's v702 `check_syntax` over the downported tree reports 0 issues
-  on that exact line (measured on 2.120.52); from 2.120.66 on
-  (abaplint/abaplint#4363) it reports `LIKE REF TO` a generically typed
-  table, the shape a 7.58 system refuses as well. **Assign to a typed variable
-  first** - `lr_tab = REF #( <tab> ).` with `lr_tab TYPE REF TO data`, then
-  `bind( lr_tab )`; the downport turns that into a plain
-  `GET REFERENCE OF <tab> INTO lr_tab`. A typed field symbol is fine - the
-  temporary copies its type. Up to 2.120.71 the downport itself wrote the `LIKE
-  REF TO`; from 2.120.72 on (abaplint/abaplint#4405, pinned here) it writes
-  `TYPE REF TO data` for a generic source, and the gate stays as a guard. **Gate:** `npm run downport` ends with
-  `downport-fix.mjs check-generic-like`, which reads the OUTPUT (the only
-  place the shape exists) and fails on any `DATA … LIKE [REF TO | LINE OF]`
-  a field symbol the same method types generically; `test.yaml` runs it on
-  every pull request. Generic *parameters* (`val TYPE any`) in the same
-  position are not covered - no case yet.
+- **Never pass `REF #( <fs> )` of a field symbol typed `c`, `n`, `x` or `p`
+  (open length) as an operand.** `bind( REF #( <tab> ) )` with `<tab> TYPE
+  STANDARD TABLE` is valid at v750; up to abaplint 2.120.71 the downport
+  lowered the operand-position `REF #( )` into `DATA temp17 LIKE REF TO
+  <tab>.` plus `GET REFERENCE OF <tab> INTO temp17`, and a 7.02–7.4x system
+  refuses the declaration - *"The field "<TAB>" specified under LIKE either
+  does not have a type or has a generic type"*, the whole class pool with it.
+  Found in two test classes, `z2ui5_cl_ui5_srv_bind` and
+  `z2ui5_cl_ui5_srv_model` (2026-09-23), while abaplint's v702 `check_syntax`
+  over the downported tree reported 0 issues on that exact line (2.120.52).
+  From 2.120.72 on (abaplint/abaplint#4405) the downport writes `TYPE REF TO
+  data` for a generic source, and on 2.120.125 `check_syntax` reports 54 of
+  66 `LIKE` / `LIKE REF TO` / `LIKE LINE OF` shapes on a generic field
+  symbol (measured 2026-11-29) - so the two test classes pass `REF #( <tab> )`
+  directly again since that day. The 12 it misses are the field symbols
+  typed `c`, `n`, `x`, `p` without a length, for which the downport still
+  writes `LIKE REF TO` (backlog abaplint-syntax-like-ref-to-generic-cnxp):
+  for those, **assign to a typed variable first** - `lr = REF #( <c> ).` with
+  `lr TYPE REF TO data`, then pass `lr`. **Gate:** `npm run downport` -
+  its `abaplint --fix` run reports the 54 (`check_syntax`, read after the
+  fixes), and it ends with `downport-fix.mjs check-generic-like`, which reads
+  the OUTPUT and fails on any `DATA … LIKE [REF TO | LINE OF]` a field symbol
+  the same method types `c`, `n`, `x` or `p` (until 2026-11-29 it read every
+  generic type); `test.yaml` runs it on every pull request. Generic
+  *parameters* (`val TYPE any`) in the same position are not covered - no
+  case yet.
 - **Do not let an inline `DATA(…)` take its type from an offset/length
   expression.** `DATA(lv_field) = ls_attri->name+9.` made abaplint's
   `definitions_top` infer `TYPE name`, which is no DDIC type at v702, and
@@ -303,7 +313,10 @@ break one of those four.
   `Packed` to `this.set(value.get())`, and `get( )` is a `Number`). In a
   test, pick a value the double holds - a whole hour - and never conclude
   from a runtime run that such a copy is wrong on a system. **Gate: open** -
-  the fix belongs in the runtime.
+  the fix is in the runtime: from `@abaplint/runtime` 2.14.41
+  (abaplint/transpiler#1962, the lock here) the copy is exact; arithmetic
+  on a packed field still goes through the double (backlog item
+  runtime-packed-arithmetic-double).
 - **Text into a `d`, a `t` or an `n` converts differently in the runtime.**
   An empty string assigned to a `d` (`t`) is the initial date (time) under
   `npm run unit`; on a system it is eight (six) blanks - not `IS INITIAL`,
@@ -372,7 +385,9 @@ break one of those four.
   Measured: 82 import (the guide class), 311 and up do not.
   **Gate: this repo** — the downport rewrites `assert_true/false( x )` into
   `assert_equals( exp = abap_true/abap_false act = x )` (`assert-bool` in
-  `node/setup/downport-fix.mjs`, main keeps the idiomatic call), and
+  `node/setup/downport-fix.mjs`, main keeps the idiomatic call; it leaves no
+  blank before a line break, so the output needs no whitespace strip - that
+  step of the script is gone since 2026-11-29), and
   `check-702` in the same script fails `npm run downport` on a call that
   step left behind, read from the OUTPUT. The other four are abaplint's
   (measured 2026-11-27 with 2.120.120, the comment above `check-702` has
@@ -415,10 +430,12 @@ break one of those four.
   declaration of a void type that is no READ TABLE target - the downport
   now reports it ("Cannot downport, ... is void") instead of staying silent.
   A repository that pins an older `@abaplint/cli` still needs the 7.02 form
-  for all twelve. The cast for `CX_SY_ITAB_LINE_NOT_FOUND` the `syfixes`
-  script patches is upstream already (abaplint/abaplint#3735, #3240), and
-  `syfixes` only runs when the `--fix` call before it may fail:
-  `(abaplint --fix ... || true) && npm run syfixes`.
+  for all twelve. What a downported table expression runs when no row is
+  found is the downport rule's option `tableExpressionNotFound`
+  (abaplint 2.120.125; the default raises `CX_SY_ITAB_LINE_NOT_FOUND`, which
+  7.02 does not have) - `.github/abaplint/abap_702.jsonc` sets
+  `ASSERT 1 = 0.`, which replaced the text rewrite `syfixes` (2026-11-29). A
+  repository on an older `@abaplint/cli` still rewrites the output itself.
 
 - **`ASSIGN COMPONENT name OF STRUCTURE <tab>[ n ] TO <fs>` assigns the ROW
   under the transpiler** (found 2026-11-24, `ltcl_06_fast_json->ns_*`): the
@@ -448,8 +465,8 @@ break one of those four.
 - **Two table expressions the 702 downport gets wrong** (found 2026-11-25,
   when READ TABLE and APPEND were forbidden across the repositories).
   (1) `REF #( itab[ ... ] OPTIONAL )` is lowered to `READ TABLE ...
-  ASSIGNING` + `RAISE EXCEPTION TYPE cx_sy_itab_line_not_found` (`ASSERT 1 =
-  0` after `syfixes`) - the OPTIONAL is dropped, so a row that is not found
+  ASSIGNING` + the not-found statement (`ASSERT 1 = 0`, the
+  `tableExpressionNotFound` of `abap_702.jsonc`) - the OPTIONAL is dropped, so a row that is not found
   aborts on 7.02 where the source returns an initial reference. Write
   `ASSIGN itab[ ... ] TO <fs>` and test `IS ASSIGNED` (`UNASSIGN` first in a
   loop), or `line_exists( )` before `REF #( itab[ ... ] )`. `VALUE #( itab[
@@ -460,10 +477,26 @@ break one of those four.
   COMPONENTS ... ]` comes out as `READ TABLE ... WITH KEY KEY primary_key
   ...`, which does not compile - name the components without the key name
   (they cover the unique key, the read is the same) or keep `READ TABLE ...
-  WITH TABLE KEY`. Reproduced with abaplint 2.120.120. Gate: none yet -
-  backlog items `abaplint-downport-ref-optional` and
-  `abaplint-downport-key-primary-key`; the downport's own lint catches (2),
-  nothing catches (1).
+  WITH TABLE KEY` on a release without the fix. Reproduced with abaplint
+  2.120.120. (1) is fixed upstream by abaplint/abaplint#4820 (merged
+  2026-11-27, `line_index( )` is 0 when the row is not found); (2) by
+  abaplint/abaplint#4822 (merged 2026-11-29, after 2.120.126): `KEY
+  primary_key` becomes the free key `WITH KEY k = 1`, `KEY sec COMPONENTS`
+  becomes `WITH KEY sec COMPONENTS`, and `KEY sec INDEX 1` keeps its key as
+  `INDEX 1 USING KEY sec` - until the pin takes it, the downport's own lint
+  catches the broken form.
+
+- **A text literal row of `VALUE` downported to `INSERT '<literal>' INTO
+  TABLE`** (found 2026-11-26). `lt_src = VALUE #( ( '<h2>Menu</h2>' ) )` for
+  a table of `c LENGTH 255` came out as `INSERT '<h2>Menu</h2>' INTO TABLE
+  temp2.` up to 2.120.125, and the v702 `check_syntax` refuses it on purpose
+  ("Types not compatible": an insert through the table key does not convert
+  the literal, `VALUE` does). Fixed in 2.120.126 (abaplint/abaplint#4816):
+  the literal is assigned to the row work area, which is inserted.
+  abap2UI5-addons/abap-cloud-gui still exempts its two generated samples
+  `z2ui5_cl_cgui_r2c_25` / `_40` from its 7.02 gate (`noIssues` in
+  `.github/abaplint/abap_702.jsonc`, since `fbed492`) - it can go once its
+  lock is on 2.120.126 or later (2.120.125 on 2026-11-30).
 
 - **Two the split of `z2ui5_cl_ui5_srv_model` ran into (2026-11-28)**, when its
   out, in and draft parts moved into classes of their own. (1) **A dynamic

@@ -92,8 +92,8 @@ export const SKILL_DEVIATIONS = {
     ],
     /* The linter is a devDependency of the project, with a config. */
     [
-      '- Validate with the abap2UI5-linter\n  (`npx --yes @abap2ui5/linter <file>`); iterate without a SAP',
-      '- Validate with the abap2UI5-linter\n  (`npm run check:abap2ui5`, or `npm run check:abap2ui5:fast` without the\n  render gate); iterate without a SAP',
+      '- Validate with the abap2UI5-linter\n  (`npx --yes @abap2ui5/linter <file>`).',
+      '- Validate with the abap2UI5-linter\n  (`npm run check:abap2ui5`, or `npm run check:abap2ui5:fast` without the\n  render gate).',
     ],
   ],
   'view-chain-layout/SKILL.md': [

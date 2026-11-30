@@ -7,7 +7,39 @@
 decide. The rest is **open** by construction: SLIN and ATC run in a system,
 and no gate outside one can stand in for them.
 
-**Backlog:** abaplint · abaplint-avoid-use-extensions, abaplint-get-reference-obsolete, abaplint-cloud-deprecated-api, abaplint-unit-test-assertions, abaplint-cloud-dynamic-assign-path, abaplint-literal-exceeds-target, abaplint-redundant-conversion-gaps, abaplint-timestampl-to-timestamp, abaplint-abapdoc-empty-documentation, abaplint-abapdoc-html-tag-namespaced, abaplint-inline-packed-computation-gaps, abaplint-modify-key-only-table, abaplint-implement-methods-alias-name, abaplint-conv-generic-formal-fixed-type, abaplint-replacement-object-tables, abaplint-select-from-itab-key
+**Backlog:** abaplint · abaplint-avoid-use-extensions, abaplint-cloud-deprecated-api, abaplint-unit-test-assertions, abaplint-cloud-dynamic-assign-path, abaplint-literal-exceeds-target, abaplint-redundant-conversion-gaps, abaplint-timestampl-to-timestamp, abaplint-abapdoc-empty-documentation, abaplint-abapdoc-html-tag-namespaced, abaplint-modify-key-only-table, abaplint-conv-generic-formal-fixed-type, abaplint-replacement-object-tables, abaplint-select-from-itab-key
+
+### The warnings of the same pull (2026-11-30)
+
+The pull of section 2's 2026-11-30 entry also brought some thirty warnings. Three
+kinds are abaplint rules that the two repositories simply had off - measured
+on 2.120.127, each fires on the shape: `abapdoc_html_tag` (`<b>`, `<NAME/>`,
+`ENQUEUE_<name>` in ABAP Doc - write `&lt;`), `sort_empty_key` (`SORT lt` on a
+table `WITH EMPTY KEY` - `SORT lt BY table_line`) and `strict_sql` (`INTO`
+before `WHERE` in a dynamic SELECT, *Possible runtime error: INTO/APPENDING
+clause should be at the end*). abap2UI5 has all three on; a repository that
+vendors from abap-util should too.
+
+The rest no rule decides yet: a POSIX `regex =` in `replace( )` (*deprecated*),
+a literal that is no valid date in `CONV d( )`, a WHERE operand typed unlike
+the key component (*To optimize the loop ...*), `result = CONV string(
+<xstring call> )` into a string target (*Redundant conversion*), and the
+replacement-object tables, kept on purpose where a repository serves ECC.
+
+**Backlog:** abaplint · abaplint-regex-posix-function, abaplint-invalid-date-literal, abaplint-where-operand-type-mismatch, abaplint-redundant-conversion-gaps, abaplint-replacement-object-tables
+
+The pull of ui-toolkit the same day (section 2) brought the same picture: of
+its twelve warnings, eight are rules abaplint has and the repository did not
+switch on - `wrong_abapdoc_position` (a `" abap2ui5lint-disable-next-line`
+comment between an ABAP Doc block and its `DATA`, five times; a block in front
+of a chained `TYPES:`), `abapdoc_html_tag` (three) and `strict_sql`. Its
+`abaplint.jsonc` lists its rules one by one, so a rule that ships upstream
+does not reach it by moving the pin (section 3, ABAP Doc). app-system-cockpit
+had the same two shapes, 24 times, found there with the same rules before a
+system did. The rest are the regex and WHERE-operand items above. The
+abap2UI5-linter directive goes behind the declaration on its line instead
+(`abap2ui5lint-disable-line`): a directive above the declaration is a comment
+between the block and it.
 
 Partly gated by `npm run check:atc`
 (`.github/scripts/extended-check-gate.mjs`). Prose was tried first and did not
@@ -171,13 +203,16 @@ and points here, so a new trap is added here and nowhere else.
   (`MethodDefImporting` accepts `PREFERRED PARAMETER <field>` as part of the
   IMPORTING clause) and no rule reads it — the token appears once in the whole
   2.120.38 bundle, in the grammar. Measured on the pre-fix file: `npx abaplint`
-  green, 0 issues in 264 files. Now gated by `check:atc` (`preferred_param`),
-  which reads the IMPORTING block of every `METHODS` statement that carries the
-  addition and reports the first parameter with neither `OPTIONAL` nor
-  `DEFAULT`. Two boundaries: `WITH DEFAULT KEY` is a table type and not a
+  green, 0 issues in 264 files. Gated by `check:atc` (`preferred_param`) until
+  2026-11-29, which read the IMPORTING block of every `METHODS` statement that
+  carries the addition and reported the first parameter with neither `OPTIONAL`
+  nor `DEFAULT` - abaplint's `preferred_parameter_ignored` decides it now (see
+  below). Two boundaries: `WITH DEFAULT KEY` is a table type and not a
   parameter default, and a chained `METHODS:` is split into its elements first,
-  so the addition is read against the signature that carries it. Both are in
-  the gate's self-test, because a green run proves little on its own: the one
+  so the addition is read against the signature that carries it. Both were in
+  the gate's self-test - and both fire in `preferred_parameter_ignored` on
+  2.120.125, as do a comment between the parameters and the escaped `!val` -
+  because a green run proves little on its own: the one
   declaration the rule was written for was repaired in the same change, and the
   seven uses left in `src/` are correct ones it stays silent on (measured by
   inverting the rule - it reads all seven, the escaped `!previous` form
@@ -192,8 +227,8 @@ and points here, so a new trap is added here and nowhere else.
   2.120.65 on (abaplint/abaplint#4357): the rule `preferred_parameter_ignored`
   reports the declaration, and its quick fix declares the mandatory importing
   parameters `OPTIONAL`. It is a rule, so it reports only where a project
-  switches it on - here it is on in `abaplint.jsonc`, which leaves `src/99`
-  out, so `check:atc` keeps reading all of `src`.
+  switches it on - here it is on in `abaplint.jsonc` and, for `src/03`, which
+  that config leaves out, in `abap_service.jsonc` / `abap_service_cloud.jsonc`.
 
 **Not gated — a script cannot decide these:**
 
@@ -233,7 +268,13 @@ and points here, so a new trap is added here and nowhere else.
   nothing. No script here could decide it: the key is in the table's type,
   which can be a returning parameter typed in another class. Gated by
   abaplint — `sort_empty_key` (abaplint/abaplint#4419), on in
-  `abaplint.jsonc` since the 2.120.75 pin.
+  `abaplint.jsonc` since the 2.120.75 pin. **The same empty key, a worse
+  result:** `DELETE TABLE lt FROM ls.` on a table `WITH EMPTY KEY` removes
+  the first row each time (`READ TABLE … FROM` reads it, `MODIFY TABLE …
+  FROM` changes it) - there is no key to compare. Found at runtime with CI
+  green in `abap2UI5-addons/popups` `7746a51` (2026-11). `sort_empty_key`
+  reports the three from abaplint/abaplint#4817 on (option
+  `tableKeyAccess`, on by default; merged 2026-11-29, after 2.120.126).
 - **`DATA( )` from a generic parameter** (`DATA(lv) = val` with
   `val TYPE clike`) is "the fixed type STRING is used for the generic type
   CLIKE": the inline declaration has to pick a type, and SLIN objects to the
@@ -250,9 +291,12 @@ and points here, so a new trap is added here and nowhere else.
   let the original exception travel on, use `CLEANUP` instead of
   catch-and-re-raise; it runs on the way to the outer handler and touches
   nothing (`z2ui5_cl_ui5_http_handler=>_http_post`, found by a user's system
-  2026-09-02). Not gated: whether the re-raise leaves the method depends on the
-  enclosing TRY blocks, and the same statement inside an outer `CATCH cx_root`
-  is fine (`z2ui5_cl_ui5_srv_model_in=>main_json_to_attri`).
+  2026-09-02). Not gated here yet: whether the re-raise leaves the method
+  depends on the enclosing TRY blocks, and the same statement inside an outer
+  `CATCH cx_root` is fine (`z2ui5_cl_ui5_srv_model_in=>main_json_to_attri`).
+  abaplint's `uncaught_exception` takes the static type of the variable in
+  `RAISE EXCEPTION <variable>` from abaplint/abaplint#4824 (merged after
+  2.120.126); other sources (`me->mx`, a method call) it does not follow.
 
 - **`SELECT` without a `WHERE` clause** wants `"#EC CI_NOWHERE`
   (`z2ui5_cl_ui5_srv_draft=>count_entries_total`, `43515c97`). Whether the
@@ -399,9 +443,14 @@ and points here, so a new trap is added here and nowhere else.
   across `src`.
 
 - **`GET REFERENCE OF … INTO x` is the old spelling; write `x = REF #( … )`.**
-  Same pull request, same reason — it is not released for ABAP Cloud, and
-  nothing on this side reports it: `check:cloud` and the transpiled unit run
-  are both green with it in place.
+  Same pull request, same reason — it is deprecated in ABAP for Cloud
+  Development (a syntax warning, it activates), and `check:cloud` and the
+  transpiled unit run were both green with it in place. abaplint reports it
+  from abaplint/abaplint#4827 on (merged 2026-11-30, after 2.120.126):
+  `obsolete_statement`, option `getReference`, under `syntax.version` Cloud
+  only and without a quick fix. `check:cloud` here does not run
+  `obsolete_statement`; the statements left in `src/` are in the vendored
+  mirrors (`src/00/01`) and the frozen package (`src/99`).
 
   The three in `z2ui5_cl_ui5_srv_model` (the alias re-wiring on the load,
   `attri_get_val_ref`) were rewritten in 2026-09 - and two of them came
@@ -482,7 +531,9 @@ and points here, so a new trap is added here and nowhere else.
     tag. Fix: `&lt;html:style&gt;`.
   - *"... the type P(8,0) is used here implicitly"* on `DATA(x) = ( a + b ).`
     and `DATA(t) = a + VALUE #( lt[ 1 ]-quan OPTIONAL ).` -
-    `inline_packed_computation` reports the bare chain only. The decimals go:
+    `inline_packed_computation` reported the bare chain only (both shapes
+    are reported from abaplint/abaplint#4792 on, merged 2026-11-27, after
+    2.120.122). The decimals go:
     a weight difference below 0.5 counted as none. Fix: declare the target
     with the operands' type, or `CONV ty_quan( ... )`.
   - *"Table ... contains only key fields. Entries can be inserted, but not
@@ -491,7 +542,8 @@ and points here, so a new trap is added here and nowhere else.
   - *"The component addressed here under the name COUNT is accessed in the
     current context under a different name"* - a `REDEFINITION` of
     `zif~count` implemented as `METHOD count.` via the superclass alias;
-    abaplint reports a missing implementation instead. Fix:
+    abaplint reported a missing implementation instead (accepted from
+    abaplint/abaplint#4788 on, merged 2026-11-27, after 2.120.122). Fix:
     `METHOD zif~count.`
     The same warning for an attribute: one method that reads
     `mo_app->mv_shared` (an alias) and `mo_app->lif~mv_shared` (2026-11-25,
