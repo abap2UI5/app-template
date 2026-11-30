@@ -225,7 +225,7 @@ write the right-hand side:
 | `z2ui5_cl_xml_view=>factory( )->shell( )->page( )` | `z2ui5_cl_ui5_view_builder` as above — the legacy fluent builder (one method per control) is frozen and since 1.151.0 only exists where [abap2UI5-ext](https://github.com/abap2UI5/abap2UI5-ext) is installed |
 | `_bind_edit( )`, `view_model_update( )` | `_bind( )`; delete the update call (§4) |
 | a `check_initialized` flag | `client->check_on_init( )` (§2) |
-| `client->get( )-event`, `get( )-t_event_arg` | `client->get_event( )`, `client->get_event_arg( )` (§5) |
+| `client->get( )-event`, `get( )-t_event_arg` | `client->get_event( )`, `client->get_event_arg( )` (§5) - the fields still exist, and `get( )-t_event_arg` is the way to the whole list at once; for one argument the call is the idiom |
 | `_event_client( )` | `follow_up_action( )` (§5) |
 | `nav_app_leave( client->get_app( client->get( )-s_draft-id_prev_app_stack ) )` | `client->nav_app_leave( )` (§7) |
 | `z2ui5_cl_pop_to_confirm` and the other `z2ui5_cl_pop_*` | `client->message_box_display( )` for a question, `client->popup_display( )` for a dialog of your own (§6) |
