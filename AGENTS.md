@@ -11,7 +11,7 @@ it, add your own rules), then the essentials of building an app (generated).
 | Path | Purpose |
 | --- | --- |
 | `src/` | The app classes, one `ZCL_*` class per app (abapGit, `STARTING_FOLDER=/src/`). `zcl_app_001` is the starter app with its ABAP Unit include — copy it for a new app |
-| `abaplint.jsonc` | Gate 1. Clones the abap2UI5 framework for dependency resolution, pinned to release tag `1.151.0` (key `"branch"`); `npm run check:pin` holds the places that name it to one number |
+| `abaplint.jsonc` | Gate 1. Clones the abap2UI5 framework for dependency resolution, pinned to release tag `1.152.0` (key `"branch"`); `npm run check:pin` holds the places that name it to one number |
 | `abap2ui5lint.jsonc` | Gate 2, the [abap2UI5-linter](https://github.com/abap2UI5/linter): every view checked statically and rendered headless |
 | `.claude/skills/` | Four skills, loaded on demand: `build-an-app`, `view-chain-layout`, `abap-check`, `ui5-check` — a short `SKILL.md` each, long sections under `references/` |
 | `.claude/skills/build-an-app/references/building-apps.md` | **The full app-building guide** — the one copy; its essentials are below |
