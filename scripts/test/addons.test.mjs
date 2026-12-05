@@ -51,9 +51,9 @@ test('addons: the snapshot holds every fact add-addon reads, for every addon and
     for (const cls of a.entryPoints) assert.match(cls, /^z2ui5_(cl|cx|if)_[a-z0-9_]+$/);
   }
   // the case the guide names, and the one default branch that is not `main`
-  assert.deepEqual(names(resolveAddons(CATALOG, ['popups'])), ['layout-management', 'popups']);
-  assert.ok(findAddon(CATALOG, 'popups').entryPoints.includes('z2ui5_cl_popup_to_confirm'));
-  assert.equal(findAddon(CATALOG, 'http-connector').branch, 'standard');
+  assert.deepEqual(names(resolveAddons(CATALOG, ['abap-cloud-gui'])), ['ui-toolkit', 'abap-cloud-gui']);
+  assert.ok(findAddon(CATALOG, 'abap-cloud-gui').entryPoints.includes('z2ui5_cl_cgui_report'));
+  assert.equal(findAddon(CATALOG, 'connector-http').branch, 'standard');
   // not ABAP an app calls
   for (const tool of ['linter', 'mcp-server', 'vscode-extension', 'app-template']) assert.equal(findAddon(CATALOG, tool), null);
 });
@@ -175,7 +175,7 @@ test('addons: a release-tag pin follows the framework pin; a branch somebody cho
 
 test('addons: the hint - an addon class in code is found, in a comment or a literal it is not', () => {
   assert.equal(familyOf(FAKE[0]), 'base');
-  assert.equal(familyOf(findAddon(CATALOG, 'popups')), 'popup');
+  assert.equal(familyOf(findAddon(CATALOG, 'abap-cloud-gui')), 'cgui');
   assert.equal(familyOf(mk('x', { entryPoints: ['z2ui5_cl_a_b', 'z2ui5_cl_c_d'] })), null);
   assert.equal(abapCode('* z2ui5_cl_base_a\nDATA x. " z2ui5_cl_base_a\nx = `z2ui5_cl_base_a` && |a "{ y }"| && z.').trim(), 'DATA x. \nx =  &&  && z.');
 
@@ -217,29 +217,29 @@ test('addons: the command - --dry writes nothing, a run registers in both config
   };
   const at = (f) => fs.readFileSync(path.join(dir, f), 'utf8');
 
-  const dry = run('popups', '--dry');
+  const dry = run('abap-cloud-gui', '--dry');
   assert.equal(dry.code, 0);
   assert.match(dry.out, /nothing was written/);
   assert.equal(at(CONFIG), read(CONFIG));
 
-  const first = run('popups');
+  const first = run('abap-cloud-gui');
   assert.equal(first.code, 0, first.out);
-  assert.deepEqual(parseJsonc(at(CONFIG)).dependencies.map((d) => d.url.split('/').pop()), ['abap2UI5', 'layout-management', 'popups']);
-  assert.deepEqual(parseJsonc(at(CONFIG_702)).dependencies.map((d) => d.url.split('/').pop()), ['abap2UI5', 'layout-management', 'popups']);
+  assert.deepEqual(parseJsonc(at(CONFIG)).dependencies.map((d) => d.url.split('/').pop()), ['abap2UI5', 'ui-toolkit', 'abap-cloud-gui']);
+  assert.deepEqual(parseJsonc(at(CONFIG_702)).dependencies.map((d) => d.url.split('/').pop()), ['abap2UI5', 'ui-toolkit', 'abap-cloud-gui']);
   // what the system needs: the order, and that an addon is its own install
   const order = first.out.slice(first.out.indexOf('On the system'));
-  assert.ok(order.indexOf('abap2UI5/abap2UI5') < order.indexOf('layout-management') && order.indexOf('layout-management') < order.indexOf('addons/popups'));
+  assert.ok(order.indexOf('abap2UI5/abap2UI5') < order.indexOf('ui-toolkit') && order.indexOf('ui-toolkit') < order.indexOf('addons/abap-cloud-gui'));
   assert.match(order, /NOT part of abap2UI5/);
 
   const after = at(CONFIG);
-  const second = run('popups');
+  const second = run('abap-cloud-gui');
   assert.match(second.out, /Nothing to change/);
   assert.equal(at(CONFIG), after);
 
-  assert.match(run('--list').out, /\* popups/);
+  assert.match(run('--list').out, /\* abap-cloud-gui/);
   assert.equal(run('no-such-addon').code, 1);
   assert.equal(run().code, 2);
-  assert.equal(run('popups', '--force').code, 2);
+  assert.equal(run('abap-cloud-gui', '--force').code, 2);
 });
 
 test('sync-addons: the catalogue is read by pattern - group, org, and which entries are addons', () => {
