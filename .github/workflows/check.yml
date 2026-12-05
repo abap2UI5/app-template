@@ -138,6 +138,6 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: abap2UI5 unit tests (transpiled backend, no system)
-        uses: abap2UI5/mcp-server@bb9851a1e11b86fd662cc1a65f34c10b7e62331c # v1.0.0
+        uses: abap2UI5/mcp-server@b24adbb59b29ea0c8b6d9b7c306c6b878949cc95 # v1.0.0
         with:
           paths: src
