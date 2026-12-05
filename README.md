@@ -38,8 +38,8 @@ AI agents.
   Node, both gates, a Chromium the render gate can launch, the pins, every
   `.clas.xml` sidecar, the lint config — one line per check with the remedy
 - **`npm run add-addon -- <repo>`** — an app that calls a class of an
-  [addon](https://abap2ui5-addons.github.io/) (popups, layout-management,
-  range-filter, …) needs the lint gate to know the addon: this registers it,
+  [addon](https://abap2ui5-addons.github.io/) (ui-toolkit, abap-cloud-gui,
+  lock-manager, …) needs the lint gate to know the addon: this registers it,
   and everything it depends on, in `abaplint.jsonc`
 - **`.mcp.json`, `.devcontainer/`, `.vscode/extensions.json`** — the abap2UI5
   MCP server registered for Claude Code, a dev container with everything
@@ -165,7 +165,7 @@ npm run watch:render            # the watch with the render gate on, one warm br
 npm run test:unit               # the ABAP Unit tests, run in the transpiled backend without a system
 npm run fix                     # apply the linter's mechanical corrections
 npm run check:pin               # the framework release named in one place only
-npm run add-addon -- popups     # register an addon (and what it needs) with the lint gate
+npm run add-addon -- ui-toolkit # register an addon (and what it needs) with the lint gate
 npm run doctor                  # when something above fails: what is missing, and the command that fixes it
 ```
 
@@ -198,11 +198,11 @@ failing) when a newer framework release is out.
 The [addons](https://abap2ui5-addons.github.io/) — finished popups, saved
 table layouts, selection screens, locks — are repositories of their own, and
 `abaplint.jsonc` resolves the framework alone. So the first call to
-`z2ui5_cl_popup_to_confirm=>factory( )` ends in *Class
-z2ui5_cl_popup_to_confirm not found*, and `npm run doctor` says why:
+the ui-toolkit's `z2ui5_cl_utk_pop_confirm` ends in *Class
+z2ui5_cl_utk_pop_confirm not found*, and `npm run doctor` says why:
 
 ```bash
-npm run add-addon -- popups          # registers layout-management, then popups
+npm run add-addon -- abap-cloud-gui  # registers ui-toolkit, then abap-cloud-gui
 npm run add-addon -- --list          # the addons, what each is for and needs
 ```
 

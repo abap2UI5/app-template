@@ -3,25 +3,25 @@
  * add-addon — register an addon of github.com/abap2UI5-addons with the lint
  * gate, with everything it depends on.
  *
- *   npm run add-addon -- popups            add popups and what it needs
- *   npm run add-addon -- popups se16n      several at once
+ *   npm run add-addon -- abap-cloud-gui    add abap-cloud-gui and what it needs
+ *   npm run add-addon -- ui-toolkit lock-manager   several at once
  *   npm run add-addon -- --list            the addons this knows, and which are registered
- *   npm run add-addon -- popups --dry      say what would change, write nothing
+ *   npm run add-addon -- ui-toolkit --dry  say what would change, write nothing
  *
  * `abaplint.jsonc` lists what abaplint clones to resolve the classes an app
  * calls, and out of the box that is the abap2UI5 framework alone. An app that
- * calls `z2ui5_cl_popup_to_confirm=>factory( )` therefore fails
+ * calls the ui-toolkit's `z2ui5_cl_utk_pop_confirm` therefore fails
  * `npm run check:abap` with "Class ... not found" - which says the GATE does
  * not know the addon, not that the call is wrong. This adds the addon to
- * `dependencies`, and first every addon it depends on (popups needs
- * layout-management), each once, in install order.
+ * `dependencies`, and first every addon it depends on (abap-cloud-gui
+ * needs ui-toolkit), each once, in install order.
  *
  * THE PIN. abaplint clones a dependency with `git clone --depth 1 -b <branch>`
  * (its only key is "branch"), and `-b` takes a branch or a tag - never a
  * commit. So an addon can be held still exactly where it has a tag:
  *
  *   an addon that carries a release tag equal to the framework release this
- *   repository pins (popups, layout-management, ... tag `1.151.0` next to
+ *   repository pins (tag `1.151.0` next to
  *   abap2UI5's `1.151.0`) is pinned to that tag - the pair somebody installs;
  *
  *   an addon without that tag follows its DEFAULT BRANCH (`main`, for some
@@ -74,7 +74,7 @@ const urlOf = (a) => `https://github.com/${a.org}/${a.repo}`;
 
 /* ------------------------------------------------------------- the catalogue */
 
-/** `popups`, `abap2UI5-addons/popups` or its GitHub address -> the record, or
+/** `ui-toolkit`, `abap2UI5-addons/ui-toolkit` or its GitHub address -> the record, or
  *  null. A bare name is looked up among the addons first and may not be
  *  ambiguous across organisations. */
 export function findAddon(catalog, name) {
@@ -296,7 +296,7 @@ export function frameworkPin(text) {
 
 /* ------------------------------------------------------------- the hint */
 
-/** `z2ui5_cl_popup_to_confirm` -> `popup`: the part of an addon's names that
+/** `z2ui5_cl_cgui_report` -> `cgui`: the part of an addon's names that
  *  is its own. Null when its entry points do not share one. */
 export function familyOf(addon) {
   const parts = addon.entryPoints.map((n) => /^z2ui5_(?:cl|cx|if)_([a-z0-9]+)(?:_|$)/.exec(n)?.[1] ?? '');
