@@ -350,3 +350,245 @@ for a path it cannot place (`z2ui5_cl_ui5_srv_mdl_out=>json_fast_set`,
   reference the draft keeps (`CREATE DATA lr LIKE <tab>` over the bound
   `REF TO data`), or rebuild the component table first. Gate: none - the
   transpiled suite keeps objects in memory between "roundtrips".
+
+### segment( ) on an empty string dumps - the runtime returns `` (2026-12-07)
+
+The same pull of the cockpit dumped on the first screen of its problem desk:
+`CX_SY_STRG_PAR_VAL`, *Function 'SEGMENT': There is no result for INDEX = 1*,
+in `z2ui5_cl_cockpit_desk->load_list` at
+
+```abap
+ls_row-ticket = segment( val   = ls_problem-ticket
+                         index = 1
+                         sep   = ` ` ).
+```
+
+for a reported problem that had no ticket yet. ABAP finds no segment in an
+empty string, so `segment( )` raises for every index - also for index 1, and
+also when the separator does not occur. Nothing static can decide it: whether
+`val` can be empty is a question of the data. And a test would not have shown
+it either: `segment( )` of @abaplint/runtime 2.14.41 splits with JavaScript's
+`split`, which gives one empty element for an empty input, and returns `` -
+the empty case passes in `npm run unit` and dumps in a system.
+
+- `segment( )` only where `val` can not be empty, or behind an
+  `IF val IS NOT INITIAL`. For "the part before the first separator" use
+  `SPLIT val AT sep INTO lv_head lv_rest` - it gives an empty head for an
+  empty string and all of `val` without a separator.
+- Read every `segment( )` on a field of a database row or of input for this.
+
+Fixed in abap2UI5-addons/app-admin-cockpit `504e419` (`head_of( )`).
+
+**Backlog:** open-abap · runtime-segment-empty-string
+
+### Four the transpiled suite passed - found by a unit-test run on a system (2026-12-08)
+
+abap2UI5#3179: `$ABAP2UI5` with all subpackages on an A4H25 system, 9 tests
+red while `npm run verify` was green. abaplint could not see any of them -
+every statement is valid ABAP, the defect is what it does at run time - and
+`npm run unit` could not either, because in each case @abaplint/runtime
+behaves differently from the kernel. The three runtime differences were
+measured on @abaplint/runtime 2.15.0 with open-abap-core main (5875fae); the
+system side is what A4H25 did.
+
+- **A RETURNING value assigned straight into a target of another type is
+  converted where `CATCH` does not reach.** `<comp> = io_delta->get_boolean(
+  iv_path )` with `<comp> TYPE any` on a numeric field
+  (`z2ui5_cl_ui5_srv_model_in`, `delta_apply_field` and `scalar_apply`) ended
+  in the runtime error `CONVT_NO_NUMBER` inside a `TRY ... CATCH cx_root`, and
+  took the whole test class with it. The runtime raises the catchable
+  `CX_SY_CONVERSION_NO_NUMBER`. Where a conversion may fail and is caught,
+  take the value into a local of the method's own type first and assign the
+  local - then the system raises the catchable exception too. Gate: open
+  until abaplint/transpiler#2328 (measured on A4H: also through `CONV`,
+  `VALUE`, `RECEIVING` and a structure component; `meth( ) + 1` stays
+  catchable) is merged and pinned - from then on `npm run unit` dumps as the
+  system does. No abaplint rule: it would have to flag every functional call
+  into a generic target inside a conversion `CATCH`, and the type is only
+  known at run time.
+- **`ASSIGN (name)` with a `->` path does not look through an
+  interface-typed reference into the class.** `ASSIGN ('MO_APP->MI_APP->MV_STRING')`
+  with `MI_APP TYPE REF TO z2ui5_if_app` left the field symbol unassigned on
+  the system (`z2ui5_cl_ui5_srv_model=>attri_get_val_ref`; tests
+  INTERFACE_REF_FOLLOWED, REFRESH_FINDS_LATE_OBJ, SEARCH_REFRESHES_LATE_OBJ,
+  INTERFACE_AND_OBJ_TABLE). The runtime follows the JS object and finds every
+  public attribute of the dynamic class. The same hop through a `REF TO
+  object` worked on the system - `attri_walk_hops` now walks the path one hop
+  at a time that way when the direct `ASSIGN` fails. Gate: open until
+  abaplint/transpiler#2327 (through an interface reference a dynamic name
+  reaches only that interface's components; measured on A4H) is merged and
+  pinned. abaplint does not evaluate a name built at run time.
+- **The asXML of a state is not its fingerprint.** `CALL TRANSFORMATION id`
+  writes internal object and data-box ids into `<asx:heap>` (`o29`, `d120`);
+  after the draft was parsed back and serialized again they differed though
+  nothing had changed, so `z2ui5_cl_ui5_app_cont=>db_check_unchanged`'s
+  `all_xml_stringify( ) = is_loaded-data` was false and an unchanged timer
+  tick got a new draft id (TICK_REPEAT_REUSES_ID, TICK_UNCHANGED_REUSES_ID,
+  TICK_REUSES_DRAFT). The runtime numbers the heap from `d1`/`o1` on every
+  call, so the strings are identical there. Compare after renumbering the
+  heap ids in order of first appearance (`xml_norm_heap_ids`), or compare the
+  data, never two serializations as strings. Gate: open.
+- **A test that counts calls into global state depends on what ran before
+  it.** `ltcl_test_http_response->test_post_asks_exit_once` expected one call
+  to the stub exit's POST config and got two: it parked the installed monitor
+  *after* injecting the stub, and with no monitor installed `get_monitor( )`
+  asks the exit for the POST config itself (`check_switched_on`) - one call
+  before `main( )` ran. Green in Node, where - not measured - an earlier test
+  presumably left a monitor installed (`gv_installed`), so `get_monitor( )`
+  returned without asking. Set every piece of global state a test counts on
+  *before* the stub that counts is in place, and do not rely on what an
+  earlier test left behind. Gate: open.
+
+**Backlog:** open-abap · runtime-returning-conversion-catchable, runtime-assign-dynamic-path-interface-ref, core-transformation-heap-ids-per-call
+
+### Three the run of a second user found, and a dump that hid the rest (2026-12-10)
+
+The unit tests of abap2UI5, abap2UI5-addons/abap-cloud-gui and
+abap2UI5-addons/app-pdf-form-editor, run by a user on an S/4HANA system on
+which another user had run them before: 17, 6 and 11 red and two runtime
+errors, with every transpiled suite green.
+
+- **A test that writes a row under a fixed name into a real table meets the
+  row of whoever ran it first.** 17 tests of `z2ui5_cl_ui5_action` ended in
+  `NO_DRAFT_ENTRY_OF_PREVIOUS_REQUEST_FOUND`: the draft table binds a row to
+  the user who wrote it, and the ids of the tests are the same on every run.
+  In abap-cloud-gui the table of the variants still held a private ALV layout
+  and customizing parameters of the other user, so a save was refused and a
+  parameter was found on the wrong level. The transpiled runtime starts every
+  run with empty tables and knows one user. Put a store in memory behind the
+  seam (`z2ui5_cl_ui5_srv_draft=>set_instance( )`) in `setup` and the one
+  that was there back in `teardown`, or use a key that is new on every run.
+  Gate: open - no script knows which names end up in a table.
+- **A `READ-ONLY` attribute is written by its own class only, also through
+  `ASSIGN obj->(name)`.** A superclass that restores the public attributes of
+  the object by name ran into `MOVE_TO_LIT_NOTALLOWED_NODATA` for a
+  `READ-ONLY` attribute of a subclass - a runtime error, no exception. The
+  transpiled runtime knows no write protection. Leave out what the
+  description of the attribute marks with `is_read_only`. Gate: open.
+- **A screen number through a `TYPE n` field.** `lv_dynnr = condense( dynnr )`
+  with `lv_dynnr TYPE n LENGTH 4` is the whole method a test read `1000` from
+  for `100` on the system; the transpiled runtime answers `0100`. Which of the
+  two steps differs was not measured - the method writes the digits out now,
+  and a test of its own holds the result. Gate: open.
+- **`ASSIGN lr_data->* TO <data>` without a check of the reference turns a
+  failed test into a runtime error, and that ends the test class.** A test of
+  the PDF form editor dereferenced the sample data another class had not been
+  able to make: `GETWA_NOT_ASSIGNED`, and none of the tests behind it ran.
+  `cl_abap_unit_assert=>assert_bound( )` with a message first. And the method
+  that made no data swallows the reason (`CATCH cx_root. CLEAR result.`), so
+  the output of the system said nothing about the cause: where a method
+  answers a failure with an empty result, keep one test that runs its steps
+  uncaught and names the step in the message. Gate: open.
+
+**Backlog:** abaplint · abaplint-test-class-writes-database, abaplint-possibly-unbound-reference
+**Backlog:** open-abap · runtime-rtti-attribute-read-only
+**Backlog:** open-abap · TODO: a screen number written through a `TYPE n LENGTH 4` field from `condense( )` read `1000` on a system and `0100` transpiled - which of the two steps differs is not measured
+
+### Five the same run found one level down, in the catalog the addons vendor (2026-12-10)
+
+The unit tests of abap-util/technical-api and abap-util/abap-pdf on the same
+system: 4 and 21 red, two of them runtime errors, every transpiled suite
+green. The first of them is also the cause the entry above could not name.
+
+- **A reference to a component of an `IMPORTING` parameter stays
+  write-protected.** A helper takes a structure as `IMPORTING is_data TYPE
+  any`, assigns a component and returns `REF #( <component> )`; the caller
+  dereferences it and writes. On a system the write is refused - as the
+  runtime error `MOVE_TO_LIT_NOTALLOWED_NODATA` when it is an assignment, as
+  `CX_SY_DYN_CALL_ILLEGAL_TYPE` (*the actual parameter for VALUE is
+  write-protected*) when the dereferenced field is passed on as a `CHANGING`
+  parameter. It does not matter that the caller's own variable is writable:
+  the protection travels with the reference. The transpiled runtime knows no
+  write protection. Assign the component in the method that has the data as
+  `CHANGING` or as its own variable; a helper that returns a reference is for
+  reading. Gate: open.
+- **A dynamic method call does not convert its actual parameters.**
+  `CALL METHOD (class)=>(method) EXPORTING if_algorithm = lv_alg` with
+  `lv_alg TYPE c LENGTH 10` for a parameter typed `string` is
+  `CX_SY_DYN_CALL_ILLEGAL_TYPE` on a system - what the syntax check refuses
+  in a static call is an exception in a dynamic one. Here a `CATCH cx_root`
+  around the call turned it into the method's own error text, so every hash
+  failed and nothing said why. JavaScript has no parameter types, so the
+  transpiled call works. Declare the actual parameter with exactly the type
+  of the formal one. A `CATCH cx_root` around a dynamic call cannot tell a
+  class that is not there from a parameter of the wrong type - a test with a
+  known result on a system is what tells them apart. Gate: open.
+- **`INSERT <line> INTO TABLE <keep> ASSIGNING <line>` inside
+  `LOOP AT ... ASSIGNING <line>`** is the runtime error `ITAB_ILLEGAL_REG`
+  (*illegal reassignment of a LOOP field symbol*) - the runtime twin of the
+  extended-check finding on `ASSIGN` and `UNASSIGN` in section 3, and the
+  same rule: every statement that sets a field symbol counts, also the
+  `ASSIGNING` addition of `INSERT`, `APPEND`, `READ TABLE`, `MODIFY` and
+  `COLLECT`. Give the copy a field symbol of its own. Gate: open - a script
+  can decide it (the loop's field symbol as the target of any of these
+  statements before its `ENDLOOP`).
+- **A comparison converts, and a conversion inside a comparison is not
+  caught.** `TRY. result = xsdbool( a = b ). CATCH cx_root.` with generic
+  operands, a text `LH` against the number `100`: the text is converted to a
+  number for the comparison, and the system ends in `CONVT_NO_NUMBER` - a
+  runtime error, although the same conversion in an assignment raises the
+  catchable `cx_sy_conversion_no_number`. The transpiled runtime answers
+  false. Convert first, by an assignment inside the `TRY`, and compare the
+  result; and a structure, a table or a reference against a value of another
+  kind is not a comparison to try at all. Gate: open.
+- **A test that reads a class of another repository** is `CX_OO_CLIF_NOT_EXISTS`
+  on every system that does not have that repository installed. The method
+  under test could not run under the transpiler, so the test was on the skip
+  list and no run had ever executed it. A test names only what its own
+  repository ships; a test on the skip list is a test nobody has seen fail
+  for the right reason. Gate: open.
+
+**Backlog:** open-abap · runtime-importing-reference-write-protected, runtime-dynamic-call-parameter-type-unchecked, runtime-loop-field-symbol-reassign, runtime-comparison-conversion-no-number
+**Backlog:** abaplint · abaplint-reference-to-importing-parameter-escapes, abaplint-dynamic-call-literal-parameter-type, abaplint-loop-field-symbol-reassigned
+
+### Four a third run found, in a mock catalog and an addon (2026-12-11)
+
+The unit tests of abap-util/business-api, abap2UI5-addons/app-sql-console and
+abap-util/technical-api on an S/4HANA system: 7, 5 and 1 red, every
+transpiled suite and abaplint green (abap-util/business-api#29,
+abap2UI5-addons/app-sql-console#90, abap-util/technical-api#182).
+
+- **The search loop that resets its own target** - `UNASSIGN <row>` inside
+  `LOOP AT ... ASSIGNING <row>`, `CLEAR lr_row` inside
+  `LOOP AT ... REFERENCE INTO lr_row`, each after `IF match. EXIT. ENDIF.` -
+  is not only the extended-check finding of section 3: it is the runtime
+  error `ITAB_ILLEGAL_REG` for the field symbol and `MOVE_TO_LOOP_REF`
+  (*illegal assignment to "dref" in a LOOP ... REFERENCE INTO dref*) for the
+  reference, 13 loops in six mock classes. The reference variable of a
+  reference loop belongs to the loop just as the field symbol does. Search
+  with a second one, clear the target before the loop and assign it on the
+  hit: `ASSIGN <ls_hit> TO <ls_row>.` / `lr_row = lr_hit.`, then `EXIT`.
+  Gate: open - the same script as the entry above, with `CLEAR`, `FREE` and
+  any assignment to the variable a `LOOP ... REFERENCE INTO` names.
+- **A native statement with its terminator.** ADBC
+  (`cl_sql_statement->execute_query`) got the statement with a closing `;`,
+  the one a console adds after `LIMIT n`. On S/4HANA it failed with *sql
+  syntax error: incorrect syntax near "WITH"* at the column right after the
+  semicolon - the statement ended there, so the `WITH` was appended on the
+  way to the database, and after a `;` it is a second, broken statement. Every statement of the
+  console failed there, not only the tests. Strip a trailing `;` (outside a
+  literal) before the call; a console that shows the user a `;` keeps it in
+  the editor only. No transpiled run reaches a database. Gate: open - a
+  script can flag a literal that ends in `;` and goes to `execute_query` /
+  `execute_update`, not a statement built at run time.
+- **A test that assumes what is not installed.** Two tests held on the
+  transpiled runtime and failed on a system that had more installed: one expected the S-RTTI classes of its own vendored copy in a
+  serialized document, but `xml_srtti_stringify` writes the original
+  project's classes (`ZCL_SRTTI_*`) where that project is installed; the
+  other expected every `bds_*` method to raise "no BDS", and on an
+  on-premise system `CL_BDS_DOCUMENT_SET` is there and an unknown object
+  simply has no documents. The twin of *a test that reads a class of another
+  repository* above: a test must not depend on the absence of an optional
+  object either. Ask the code under test which branch it takes (the same
+  `rtti_check_class_exists` it asks), or skip the assertion where the object
+  is there. Gate: open.
+- **A test class without a test method.** Two local classes with `DURATION
+  SHORT RISK LEVEL HARMLESS` and a `setup`, but no method `FOR TESTING` - the
+  rest of a test include copied from elsewhere - were listed as errors of the
+  ABAP Unit run, with no message. The test doubles of the same include
+  (`FOR TESTING`, no DURATION / RISK LEVEL) were not. The include was outside
+  the transpiled run (on-premise only) and abaplint has no such rule. Delete
+  the class, with doubles only it used. Gate: open - a script can decide it.
+
+**Backlog:** open-abap · runtime-loop-field-symbol-reassign
+**Backlog:** abaplint · abaplint-loop-field-symbol-reassigned, abaplint-test-class-without-test-method
