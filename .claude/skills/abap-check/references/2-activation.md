@@ -179,14 +179,12 @@ v750 or v702, `check_syntax` reports the first shape (below v756), and from
   went back to `ASSIGN itab[ i ] TO <row>.` then
   `INSERT ... INTO TABLE <row>-comp.` - with a declared field symbol and an
   `UNASSIGN` before each `ASSIGN` inside a loop, since a failed `ASSIGN`
-  keeps the previous row. abaplint 2.120.126 reports the same target for
-  `APPEND` (*"APPEND, table expression not allowed in target"*) but not for
-  `INSERT`; `COLLECT`, `SORT`, `DELETE ... WHERE` and `MODIFY TABLE` on
+  keeps the previous row. abaplint reports the same target for `APPEND`
+  (*"APPEND, table expression not allowed in target"*), and for `INSERT`
+  since abaplint/abaplint#4971; `COLLECT`, `SORT`, `DELETE ... WHERE` and `MODIFY TABLE` on
   `itab[ ]-comp` are accepted too and not measured on a system yet. A
   writable expression stays fine: `itab[ 1 ]-comp = ...`,
   `CLEAR itab[ 1 ]-comp`.
-
-**Backlog:** abaplint · abaplint-syntax-insert-into-table-expression
 
 ### Release-gated ABAP SQL — the syntax version switch does not gate it
 
@@ -404,21 +402,26 @@ abap2UI5-addons/pdf-forms#15, #16.
   `CALL METHOD (cls)=>(meth) PARAMETER-TABLE VALUE abap_parmbind_tab( ... )` and
   `CALL FUNCTION fm ... EXCEPTION-TABLE VALUE abap_func_excpbind_tab( ... )` -
   *"." or "EXCEPTION-TABLE ..." expected after "VALUE"*. Build the table in a
-  variable first. Six sites in two repositories.
+  variable first. Six sites in two repositories. abaplint's `check_syntax`
+  reports it from abaplint/abaplint#4960 on.
 - **A component named `space` in a `CONSTANTS` structure.** *"," expected after
   "STRING"*, *Compilation was canceled* - and the same two errors for every
   class that uses the constant, reported at the line of the declaring class.
   Five classes failed for one component name. Renamed (`spacer`); the value
-  stayed, so nothing stored changed.
+  stayed, so nothing stored changed. abaplint's `check_syntax` reports it
+  from abaplint/abaplint#4959 on.
 - **`NUMBER = USER` on a field symbol `TYPE any`** - *Format directive "NUMBER"
   cannot be applied to the embedded expression*. The option is checked
   against the static type; type the field symbol `TYPE p` (or `numeric`).
+  abaplint reports it from abaplint/abaplint#4979 on.
 - **`TABLES` takes a standard table** - also in a dynamic `CALL FUNCTION lv_fm`,
   whose module the check does not need: *"<ROWS>" is not a "STANDARD TABLE"*
   for a field symbol `TYPE ANY TABLE`. Assign a second one `TYPE STANDARD TABLE`.
+  abaplint reports it from abaplint/abaplint#4974 on.
 - **`d` is not a `csequence`** - `cl_abap_dyn_prg=>quote( iv_date )`: *The type
   "D" ... is not compatible with the type "CSEQUENCE"*. `csequence` is `c` and
-  `string`; pass `CONV string( )`.
+  `string`; pass `CONV string( )`. abaplint reports `d`, `t`, `n` and flat
+  structures into `csequence` from abaplint/abaplint#4977 on.
 - **A private type in a test class's definition** - *Access to private type
   "TY_T_FM_PARAM" is not allowed* for `METHODS interface RETURNING VALUE(result)
   TYPE zcl=>ty_private`, although `LOCAL FRIENDS` was there: after the
@@ -434,7 +437,7 @@ dependency with the logistics types (they are void, section 6): `RL03T-ALTME`
 (`UNPACK_EXID`), `BAPI_MARA-GROSS_WT` (the gross weight is `BAPI_MARM-GROSS_WT`,
 per unit of measure). No rule can help there; only an activation can.
 
-**Backlog:** abaplint · abaplint-syntax-dynamic-call-table-expression, abaplint-syntax-component-named-space, abaplint-syntax-format-option-generic-operand, abaplint-syntax-tables-parameter-standard-table, abaplint-syntax-date-to-csequence, abaplint-syntax-private-types-access
+**Backlog:** abaplint · abaplint-syntax-private-types-access
 
 ### Four more from a pull of ui-toolkit the same day (2026-11-30)
 
@@ -452,26 +455,28 @@ caught. Fixed in abap2UI5-addons/ui-toolkit#14.
   elements in the "SELECT LIST" list must be separated using commas*;
   `ORDER BY arbgb msgnr`, `GROUP BY arbgb msgnr` - *"MSGNR" is not allowed
   here*. Seven statements in four classes. abaplint refuses a list that mixes
-  the forms (`SELECT a b, c`, #2871 since 2023), not one without any comma,
-  and never looks at `GROUP BY` / `ORDER BY`. The 702 downport writes the
+  the forms (`SELECT a b, c`, #2871 since 2023); a list without any comma,
+  `GROUP BY` and `ORDER BY` only from abaplint/abaplint#4961 on. The 702 downport writes the
   classic form again from the `@` form, so the 702 lint is blind to it too.
   Write `SELECT a, b ... GROUP BY a, b ORDER BY a, b INTO ... UP TO @n ROWS.`
 - **`SELECT * INTO TABLE` needs the line of the table.** A target table of
   `INCLUDE TYPE dbtab` plus a column of the app (`selkz`) - *The types for the
   database table and work area (or internal table) are not compatible*. Write
   `INTO CORRESPONDING FIELDS OF TABLE`.
+  abaplint reports it for a database table with a deep column from
+  abaplint/abaplint#4983 on.
 - **A deep line converts only into a compatible one.** `result = heads( )`
   with `heads( )` returning a table of a database table that has a `STRING`
   column and `result` a table of its rows plus two columns - *The result type
   of the functional method cannot be converted into the type of RESULT*. Flat
   lines would convert by fragments; a string makes the line deep, and deep
   lines must be compatible. Copy row by row with `MOVE-CORRESPONDING`.
+  abaplint reports it from abaplint/abaplint#4988 on.
 - **`TABLES` takes a standard table** - the entry above, again: the addon
   vendors a renamed copy of the same utility method, taken before the master
   was fixed. A fix in a vendored utility has to reach every copy (abap-util's
   `sync-check` lists them).
 
-**Backlog:** abaplint · abaplint-syntax-strict-sql-lists-without-commas, abaplint-syntax-select-into-incompatible-table, abaplint-syntax-deep-table-not-convertible, abaplint-syntax-tables-parameter-standard-table
 
 ### A float function and a decfloat function in one expression (2026-12-01)
 
@@ -498,9 +503,143 @@ DATA(lv_x1) = lv_cx + round( val = lv_dx dec = 0 ).
 ```
 
 Fixed in abap2UI5-addons/abap-cloud-gui#106. No script here can decide it -
-it needs the type of the expression, which is `check_syntax`'s.
+it needs the type of the expression, which is `check_syntax`'s; abaplint
+reports it from abaplint/abaplint#4980 on.
 
-**Backlog:** abaplint · abaplint-syntax-float-and-decfloat-functions
+### A string template after WHEN (2026-12-07)
+
+A pull of abap2UI5-addons/app-admin-cockpit into a 816 system, green in its
+CI (abaplint v750 and ABAP Cloud, the 702 gate, 191 transpiled unit tests).
+`z2ui5_cl_cockpit_jira` did not activate, three times in one method:
+
+```abap
+CASE lv_char.
+  WHEN |\n|.            " String calculation not permitted here.
+```
+
+A WHEN operand is a data object. A string template is a calculation, even
+one without an embedded expression, so `WHEN |\n|`, `WHEN |\r|` and
+`WHEN |\t|` are refused. Measured against abaplint **2.120.125** and
+**2.120.136** (the newest), `check_syntax` on, a control finding firing in the
+same class: nothing. The transpiled runtime evaluates the template and
+compares, so the unit tests pass too. Put the value in a variable or constant
+and compare with that:
+
+```abap
+DATA(lv_lf) = cl_abap_char_utilities=>newline.
+DATA(lv_cr) = substring( val = cl_abap_char_utilities=>cr_lf
+                         len = 1 ).
+CASE lv_char.
+  WHEN lv_lf.
+```
+
+Fixed in abap2UI5-addons/app-admin-cockpit `504e419`. A script could find
+`WHEN |` in the source text, but the case belongs in `check_syntax`, which
+every repository runs.
+
+**Backlog:** abaplint · abaplint-syntax-when-string-template
+
+### A CX_NO_CHECK exception in a RAISING clause (2026-12-08)
+
+abap2UI5-addons/ui-toolkit#57, a user's pull into 7.50 SP33 and of the
+generated `702` branch into 7.40 SP7: `z2ui5_cl_utk_util_context` did not
+activate.
+
+```abap
+CLASS z2ui5_cx_utk_util_error DEFINITION PUBLIC INHERITING FROM cx_no_check ...
+...
+    CLASS-METHODS conv_exit
+      ...
+      RAISING
+        z2ui5_cx_utk_util_error.
+" The class "Z2UI5_CX_UTK_UTIL_ERROR" was not derived from either
+" "CX_STATIC_CHECK" or "CX_DYNAMIC_CHECK".
+```
+
+A CX_NO_CHECK exception propagates out of every method without being
+declared, and these releases refuse to have it declared. ui-toolkit had 38 such
+clauses (methods, an interface method, test methods); its abaplint v750, ABAP
+Cloud and 7.02 gates and 670 transpiled unit tests were green. abaplint
+2.120.125 resolves the class of a RAISING clause and checks only the order
+(a subclass before its superclass); it never looks at the category, and the
+transpiled runtime does not check RAISING at all. The clause came from the
+abap-util master (`zabaputil_cl_util_util_context=>conv_exit`), so every
+consumer that vendors it has it too.
+
+Drop the class from the clause and name it in the ABAP Doc as prose
+(`"! Raises z2ui5_cx_...: ...`) - `@raising` names a declared exception. A
+test method lists nothing, or `RAISING cx_static_check` as here. This
+repository is clean: `z2ui5_cx_ui5_util_error` is a CX_NO_CHECK and appears in
+no RAISING clause. ui-toolkit gates it with
+`.github/scripts/no-check-raising.mjs` (`npm run check:raising`), which
+resolves the CX_NO_CHECK classes of the scanned folders over any number of
+inheritance levels.
+
+**Backlog:** abaplint · abaplint-syntax-raising-no-check
+
+### An inline declaration after IMPORTING of a functional call (2026-12-09)
+
+A user's pull of a private downstream repository: *The inline declaration
+"DATA(LV_MATNR)" is not possible in this position* and *Compilation was
+canceled* - the class did not activate.
+
+```abap
+DATA(lv_unit) = material_unit( EXPORTING iv_matnr = iv_matnr
+                               IMPORTING ev_matnr = DATA(lv_matnr) ).
+```
+
+`DATA( )` after IMPORTING is fine in a standalone call and refused in a
+functional one - a call whose RETURNING value is assigned or used in an
+expression. abaplint 2.120.139 (`check_syntax`, every rule on) and the
+transpiled runtime accept it. Declare the variables before the call.
+
+**Backlog:** abaplint · abaplint-syntax-inline-importing-functional
+
+The next pull of the same day, of the implementations behind that repository,
+brought two more errors and a third that was no bug of the class pulled:
+
+- *Component "KIND" of key "PRIMARY_KEY" of table "LT_ALL" is not specified
+  or is incomplete* - `READ TABLE lt_all ... WITH TABLE KEY name = ...` on
+  `abap_func_parmbind_tab`, keyed by KIND and NAME. `WITH TABLE KEY` must
+  name the whole key; `WITH KEY` is the partial search. abaplint 2.120.139
+  reports nothing, for a declared HASHED or SORTED table either.
+- *The data type of the component "VENUM" of "LS_VEKP" is not compatible* -
+  a local structure with `venum TYPE n LENGTH 10` as the target of `SELECT
+  ... INTO CORRESPONDING FIELDS OF @ls`. Type such a structure by the table
+  (`TYPE vekp-venum`). abaplint cannot know: VEKP is void without the DDIC.
+- *Interface component "...~READ_SELECTED_SET" does not exist* - the method
+  was in the interface on `main`, but the system pulled the dependency's
+  `702` branch, which its auto-downport had not updated for two days: the
+  downport left `READ TABLE ... WITH KEY name = to_upper( condense( ... ) )`
+  as it was and the 702 check failed on every push. A red downport job is a
+  stale branch for every consumer below 7.50 - treat it as a broken build.
+
+**Backlog:** abaplint · abaplint-syntax-read-table-key-incomplete, abaplint-downport-read-table-key-expression
+
+### A DEFINITION DEFERRED whose class was deleted (2026-12-11)
+
+abap2UI5-addons/app-sql-console#90 deleted two empty local test classes from
+the test include of a class. The local implementations still announced them -
+`CLASS ltc_... DEFINITION DEFERRED.` - and named them in the `FRIENDS` list of
+a local class; a consumer system on S/4HANA refused the class:
+
+```
+"CLASS LTC_CREATE_WHERE_CLAUSE DEFINITION DEFERRED" does not have a
+"CLASS LTC_CREATE_WHERE_CLAUSE DEFINITION" statement
+```
+
+A class pool is one program over several includes: a test class is defined
+in `.testclasses.abap` and announced, for `FRIENDS` and `LOCAL FRIENDS`, in
+`.locals_imp.abap` or `.locals_def.abap`. abaplint 2.120.125 reports neither
+the deferred name without its definition nor the `FRIENDS` entry - with every
+default rule on, `check_syntax` included - and the test include of that class
+was excluded from `check_syntax` besides. Fixed in #91. **When a local class
+goes, search every include of the class for its name** - `DEFINITION
+DEFERRED`, `FRIENDS`, `LOCAL FRIENDS` - not only the file it is defined in.
+Gate: open - a script can decide it (a local `DEFINITION DEFERRED` with no
+`CLASS <name> DEFINITION` in the includes of the same class).
+
+**Backlog:** abaplint · abaplint-syntax-deferred-without-definition
 
 ### Do not depend on DDIC objects that are not everywhere
 
