@@ -17,8 +17,8 @@
 >
 > 1. "`npm run check:abap2ui5` reports and `npm run fmt:chains` applies."
 >    reads: "`npm run check:abap2ui5` reports and `npm run fix` applies."
-> 2. "`.github/abaplint/auto_abaplint_fix.jsonc` excludes the shipped apps from"
->    reads: "the framework repository's `.github/abaplint/auto_abaplint_fix.jsonc` excludes its shipped apps from"
+> 2. "The framework's `abaplint.jsonc` excludes the shipped apps from"
+>    reads: "The framework repository's `abaplint.jsonc` excludes its shipped apps from"
 > 3. "and `npm run check:formatter` enforces them."
 >    reads: "and the framework's own `check:formatter` gate enforces them there."
 > 4. "([security model](../security.md#what-the-app-has-to-do))"
@@ -301,7 +301,7 @@ chain, then let the formatter lay it out**: the abap2UI5-linter's
 `chain-house-layout` rule checks one call per line, four spaces per level and
 the closing call's column; `npm run check:abap2ui5` reports and `npm run fix` applies.
 The fix touches whitespace between chain segments only — read its diff before
-committing. the framework repository's `.github/abaplint/auto_abaplint_fix.jsonc` excludes its shipped apps from
+committing. The framework repository's `abaplint.jsonc` excludes its shipped apps from
 `align_parameters` / `line_break_multiple_parameters` so the auto-formatter
 does not undo the layout. The rule is **opt-in** in the linter: it runs only
 where the project's `abap2ui5lint.jsonc` names it, so check the config before
