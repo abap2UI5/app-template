@@ -8,10 +8,11 @@
 " testable with a test double for that one interface - no framework runtime,
 " no HTTP, no draft table.
 "
-" Runs on the system via ABAP Unit (SE24 / ADT: Ctrl+Shift+F10). The local
-" gates do not execute it - abaplint checks it statically, the abap2UI5-linter
-" skips *.testclasses.abap - so a green `npm run check` says the test compiles
-" against the framework's API, and the system says whether it passes.
+" Runs on the system via ABAP Unit (SE24 / ADT: Ctrl+Shift+F10), and without
+" one through `npm run test:unit` - the transpiled backend, which the unit job
+" in check.yml runs on every pull request. `npm run check` does not execute
+" it: abaplint checks it statically, the abap2UI5-linter skips
+" *.testclasses.abap.
 
 CLASS ltd_client DEFINITION FINAL FOR TESTING.
 
