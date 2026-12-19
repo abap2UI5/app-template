@@ -28,11 +28,11 @@ npm run fix                     # apply the linter's mechanical corrections
 npm run test:unit               # the ABAP Unit tests, transpiled - no system
 npm run check:all               # what CI runs: the pin, then both gates
 npm run doctor                  # a gate failed oddly? one line per cause, with the remedy
-npm run add-addon -- popups     # the app calls an addon class: register the addon
+npm run add-addon -- ui-toolkit # the app calls an addon class: register the addon
 ```
 
 - A gate that names a symptom, not a cause — a syntax error inside
-  `node_modules`, "browser not found", "Class z2ui5_cl_popup_... not found" —
+  `node_modules`, "browser not found", "Class z2ui5_cl_utk_pop_... not found" —
   is what `npm run doctor` explains. It is offline and takes a second.
 - Every `.clas.abap` needs its `.clas.xml` sidecar: UTF-8 **with BOM**, LF,
   `CLSNAME` equal to the file name — copy an existing one. Class names are

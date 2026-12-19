@@ -12,16 +12,16 @@ what an agent reads first; come here for the reason behind a line of it.
 | --- | --- |
 | `src/` | The app classes (abapGit project, `STARTING_FOLDER=/src/`, `FOLDER_LOGIC=PREFIX`) — one class per app, named `ZCL_*` |
 | `src/zcl_app_001.clas.abap` | The starter app — rename/copy it for your first real app (keep the `.clas.xml` sidecar's `CLSNAME` in sync) |
-| `src/zcl_app_001.clas.testclasses.abap` | ABAP Unit tests for the starter app: a test double for `z2ui5_if_client` drives `main( )` through the first start, a `SAVE` event and a navigated roundtrip. Runs on the system (ADT `Ctrl+Shift+F10`); the local gates check it statically — see "Testing an app" below |
+| `src/zcl_app_001.clas.testclasses.abap` | ABAP Unit tests for the starter app: a test double for `z2ui5_if_client` drives `main( )` through the first start, a `SAVE` event and a navigated roundtrip. Runs on the system (ADT `Ctrl+Shift+F10`) or without one through `npm run test:unit` — see "Testing an app" below |
 | `package.json` | The two gates as devDependencies (`@abaplint/cli`, `@abap2ui5/linter` + its render runtime `@abap2ui5/linter-render`, on the same minor line — they are cut from one tag) and the `npm run check*` scripts. `package-lock.json` is committed, so CI and your machine run the same versions |
 | `package-lock.json` | Committed on purpose: `npm ci` reads it, so the gate versions CI runs are the ones you ran locally |
 | `abaplint.jsonc` | abaplint config; abaplint clones the abap2UI5 framework for dependency resolution, pinned to a release tag — `AGENTS.md` names it, and `npm run check:pin` holds the places that do to one number (`"branch"` — abaplint passes it to `git clone --branch`, which takes a tag; there is no `"tag"` key). The framework floor is 1.143.0: `1.142.0` has neither `z2ui5_cl_ui5_view_builder` nor `client->get_event( )`, both of which the starter class uses. Bump the pin when you need a newer API, and run `npm run check` |
 | `abap2ui5lint.jsonc` | [abap2UI5-linter](https://github.com/abap2UI5/linter) config (paths, UI5 floor, distribution, rule severities, fail level) — CLI flags override it |
-| `.github/workflows/check.yml` | CI: the framework pin, then abaplint from the lockfile, then the abap2UI5-linter through its own action (`abap2UI5/linter`, SHA-pinned) for the static gate + headless render of every view |
+| `.github/workflows/check.yml` | CI: the framework pin, then abaplint from the lockfile, then the abap2UI5-linter through its own action (`abap2UI5/linter`, SHA-pinned) for the static gate + headless render of every view; a separate `unit` job runs the ABAP Unit tests in the transpiled backend (`abap2UI5/mcp-server`, SHA-pinned) |
 | `scripts/check-702.mjs`, `.github/abaplint/abap_702.jsonc` | `node scripts/check-702.mjs` — does the app downport to NetWeaver 7.02? A temporary copy of `src/` downported with `abaplint --fix` against the framework's `-702` release and linted at v702; your tree is never touched |
 | `.github/scripts/rename.mjs` | abap2UI5's namespace rename, for a system where the framework is installed renamed: `node .github/scripts/rename.mjs --name /CA2UI5/ --out build/renamed` writes `src/` with every `z2ui5_` reference renamed and your own `zcl_`/`zcx_`/`zif_` objects moved into the same namespace (`package.json` `config.renameOwn`); without `--name` it checks the longest name the framework allows. Not the template's `scripts/rename.mjs` |
 | `scripts/check-pin.mjs` | `npm run check:pin` — the framework release above is written in more than one place and no tool moves it; this fails when they disagree and notices (without failing) when a newer release is out |
-| `scripts/add-addon.mjs`, `scripts/addons.json` | `npm run add-addon -- <repo>` — registers an addon of [abap2UI5-addons](https://abap2ui5-addons.github.io/) (`popups`, `range-filter`, …) and everything it depends on in `abaplint.jsonc`, from a vendored snapshot of the addon catalogue — see "Addons" below |
+| `scripts/add-addon.mjs`, `scripts/addons.json` | `npm run add-addon -- <repo>` — registers an addon of [abap2UI5-addons](https://abap2ui5-addons.github.io/) (`ui-toolkit`, `abap-cloud-gui`, …) and everything it depends on in `abaplint.jsonc`, from a vendored snapshot of the addon catalogue — see "Addons" below |
 | `scripts/doctor.mjs` | `npm run doctor` — offline environment check, one line per finding with its remedy: Node version, both gates installed and on one minor line, a Chromium the render gate can launch, the framework pin, the linter Action pin against the devDependency, every `.clas.xml` sidecar (BOM, LF, `CLSNAME`, `WITH_UNIT_TESTS`), `abap2ui5lint.jsonc`, an addon class the app names that `abaplint.jsonc` does not resolve, the VS Code extension, the linter's compatibility record, whether the installed linter has `--watch`. Exit 1 only on FAIL |
 | `.claude/skills/` | Four agent skills mirrored from the framework — `build-an-app`, `view-chain-layout`, `abap-check`, `ui5-check` — loaded on demand by Claude Code and any agent that reads `SKILL.md` files: a short `SKILL.md` each, the long sections as files under `references/`. Generated (each file says so in its first lines); "this repository" in their text is the framework's |
 | `.claude/skills/build-an-app/references/building-apps.md` | The framework's app-building guide, whole — the one copy in this repository. `AGENTS.md` carries the essentials cut out of it |
@@ -44,7 +44,7 @@ npm run watch:render            # the same with the render gate, one warm browse
 npm run test:unit               # the ABAP Unit tests in the transpiled backend - no system (see Testing an app)
 npm run fix                     # apply the linter's mechanical corrections
 npm run check:pin               # the framework release this repo names, in one place
-npm run add-addon -- popups     # an app calls an addon class: register the addon with the lint gate
+npm run add-addon -- ui-toolkit # an app calls an addon class: register the addon with the lint gate
 npm run check:all               # everything CI runs: the pin, then both gates
 npm test                        # the same as `npm run check:all`
 ```
@@ -52,7 +52,7 @@ npm test                        # the same as `npm run check:all`
 When a gate fails in a way that names a symptom rather than a cause — a
 syntax error inside `node_modules` (old Node), "browser not found" (no
 Chromium), a rule CI has and your run does not (Action pin and devDependency
-on different minor lines), "Class z2ui5_cl_popup_... not found" (an addon the
+on different minor lines), "Class z2ui5_cl_utk_pop_... not found" (an addon the
 lint gate was never told about) — `npm run doctor` says which, and what to
 run. It is offline and takes a second.
 
@@ -98,16 +98,16 @@ whole repo is in English.
 
 `abaplint.jsonc` lists what abaplint clones to resolve the classes an app
 calls, and out of the box that is the framework alone. A class of an addon
-([abap2UI5-addons](https://abap2ui5-addons.github.io/): `z2ui5_cl_popup_to_confirm`
-of popups, `z2ui5_cl_layo_manager` of layout-management, …) therefore fails
+([abap2UI5-addons](https://abap2ui5-addons.github.io/): `z2ui5_cl_utk_pop_confirm`
+of ui-toolkit, `z2ui5_cl_cgui_alv` of abap-cloud-gui, …) therefore fails
 `npm run check:abap` with **"Class ... not found" — which says the gate does
 not know the addon, not that the call is wrong.** `npm run doctor` names the
 addon; this registers it:
 
 ```bash
-npm run add-addon -- popups          # popups, and layout-management, which it needs
-npm run add-addon -- --list          # every addon: what it is for, its classes, what it needs
-npm run add-addon -- popups --dry    # what would change, nothing written
+npm run add-addon -- abap-cloud-gui   # abap-cloud-gui, and ui-toolkit, which it needs
+npm run add-addon -- --list           # every addon: what it is for, its classes, what it needs
+npm run add-addon -- ui-toolkit --dry # what would change, nothing written
 ```
 
 It inserts one entry per addon into `dependencies` — the addon's own
@@ -116,10 +116,10 @@ the same in `.github/abaplint/abap_702.jsonc`. A second run changes nothing.
 
 **The pin.** abaplint clones a dependency with `git clone --depth 1 -b
 <branch>`, and `-b` takes a branch or a tag, never a commit. So an addon that
-carries a release tag equal to the framework release pinned here (today
-popups, layout-management, table-maintenance and the two custom-controls
-repositories, each with the tag and its `-702` twin) is pinned to that tag, and a later run moves it
-along when the framework pin moved. An addon without that tag follows its
+carries a release tag equal to the framework release pinned here (and its
+`-702` twin, for the 7.02 config) is pinned to that tag, and a later run moves
+it along when the framework pin moved; `--dry` says whether an addon would be
+pinned. An addon without that tag follows its
 default branch (`main`, for some `standard`; `702` in the 7.02 config) and the
 output and the comment in the file say **NOT pinned**: that lint can change
 without a commit here. To hold such an addon at a commit, check it out

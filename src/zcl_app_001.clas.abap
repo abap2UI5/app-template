@@ -2,7 +2,7 @@ CLASS zcl_app_001 DEFINITION PUBLIC.
 
   PUBLIC SECTION.
     INTERFACES z2ui5_if_app.
-    " ONLY bound data here - PUBLIC attributes are serialized every roundtrip
+    " ONLY bound data here - _bind( ) needs PUBLIC, every attribute is persisted
     TYPES: BEGIN OF ty_s_item,
              product  TYPE string,
              quantity TYPE i,
