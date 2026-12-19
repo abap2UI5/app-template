@@ -66,10 +66,15 @@ for (const file of templateOwn) {
  * that names a DIRECTORY covers everything under it - so a whole directory can
  * still be excluded once, with its reason, instead of file by file. */
 const IGNORED = new Set(['.git', 'node_modules', '.playwright', 'template.json']);
+// what `node .github/scripts/rename.mjs` leaves behind - .gitignore lists it,
+// so it is never committed, and it must not fail this check after a local run
+const IGNORED_PATHS = new Set(['.github/out', '.github/abaplint/output', '.github/abaplint/rename-deps',
+  '.github/abaplint/rename_run.json', '.rename_run.json']);
 const walk = (dir, prefix = '') => {
   for (const entry of fs.readdirSync(path.join(ROOT, dir || '.'), { withFileTypes: true })) {
     if (IGNORED.has(entry.name)) continue;
     const rel = prefix ? `${prefix}/${entry.name}` : entry.name;
+    if (IGNORED_PATHS.has(rel)) continue;
     if (entry.isDirectory()) walk(path.join(dir, entry.name), rel);
     else yieldFile(rel);
   }
