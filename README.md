@@ -108,10 +108,11 @@ another, which is the mistake this exists to prevent. (`xml_consistency` in
 `abaplint.jsonc` catches it either way.)
 
 What it renames is written down in `template.json`, not in the script: the
+[`create-abap2ui5-app`](create/) package, the
 [MCP server](https://github.com/abap2UI5/mcp-server) and the
 [VS Code extension](https://github.com/abap2UI5/vscode-extension) hand out this
 same template, and they read the same file — so a project started any of the
-three ways is the same project.
+four ways is the same project.
 
 Three decisions the script deliberately leaves to you:
 
