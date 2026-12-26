@@ -51,8 +51,8 @@ imported; the app is gone.
   `abap2UI5/samples#669` (`8c8a04e`): a merged reorganization carried such
   lines, and it left `z2ui5_cl_demo_app_038` and `_378` as empty stubs and
   reverted a catalog class to an older state. Split long literals into `&&`
-  chunks. Gated by `check:abapgit` (`linelen`); abaplint's `line_length` rule
-  is off in this repository and would not cover `src/00` and `src/99` anyway.
+  chunks. Gated by `check:abapgit` (`linelen`), and by abaplint's `line_length`
+  (length 255) everywhere but the mirrors `src/00/01` and `src/00/02`.
   For scale: the longest line in `src/` today is 253.
 
   **Also gated outside this repository now**, which is what the samples case
@@ -222,6 +222,8 @@ both with the content of the file right:
 
 Measured against abaplint 2.120.139 with every rule on: no finding for
 either. `check:abapgit` decides neither here either - abap2UI5 writes no
-shorttext synchronized and its sidecars are generated.
-
-**Backlog:** abaplint · abaplint-xml-abapgit-format, abaplint-shorttext-description-mismatch
+shorttext synchronized and its sidecars are generated. The second is covered
+by `xml_consistency` from the abaplint release after v2.120.143 on
+(abaplint/abaplint#5061, merged 2026-12-11). The first is the rule
+`xml_indentation` from the abaplint release after v2.120.145 on
+(abaplint/abaplint#5107, merged 2026-12-13).
