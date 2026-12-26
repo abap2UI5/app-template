@@ -113,7 +113,6 @@ export const SKILL_DEVIATIONS = {
       '```\nnpm run check           # abaplint (fast inner loop)\n'
       + 'npm run check:abapgit   # the abapGit round trip - covers src/00 and src/99 too\n'
       + 'npm run check:atc       # the extended-check traps a script can decide\n'
-      + 'npm run check_visibility\n'
       + 'npm run verify          # before any PR; includes all of the above\n```',
       '```\nnpm run check:abap            # abaplint (fast inner loop)\n'
       + 'npm run check:abap2ui5:fast   # the abap2UI5-linter without the render gate\n'
