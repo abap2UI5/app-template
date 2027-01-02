@@ -121,7 +121,7 @@ it reads `main` itself and warns), fetches `template.json` and every file it
 names from that one commit, applies the substitutions (the class in both
 spellings, the package text, the repository name) and writes the result - as
 bytes, so the UTF-8 BOM abapGit expects on every `.xml` sidecar survives -
-into a temporary directory next to yours, renamed into place at the end: a
+into a temporary directory next to yours (in it, when it is there already), moved into place at the end: a
 failure leaves nothing half-written behind. A path in `template.json` that
 would lead outside the project is refused. The substitution code is a copy of
 the template's `scripts/lib/substitute.mjs`, held byte-equal by the template's
