@@ -12,7 +12,10 @@
       ],
       "branch": "main",
       "branch702": true,
-      "tags": []
+      "tags": [
+        "1.153.0",
+        "1.153.0-702"
+      ]
     },
     {
       "repo": "app-sql-console",
@@ -26,12 +29,28 @@
       "branch": "main",
       "branch702": true,
       "tags": [
-        "1.134.0"
+        "1.134.0",
+        "1.153.0",
+        "1.153.0-702"
       ]
     },
     {
-      "repo": "app-pdf-forms",
+      "repo": "app-interface-monitor",
       "org": "abap2UI5-addons",
+      "tagline": "Inspect failed messages, correct their content and retry processing.",
+      "useWhen": "Use it to log and reprocess messages from your own interface handlers.",
+      "entryPoints": [],
+      "dependsOn": [],
+      "branch": "main",
+      "branch702": true,
+      "tags": [
+        "1.153.0",
+        "1.153.0-702"
+      ]
+    },
+    {
+      "repo": "app-pdf-form-editor",
+      "org": "abap-documents",
       "tagline": "Design PDF forms in the browser and print them from plain ABAP.",
       "useWhen": "Install it when PDF forms have to be designed in the browser and printed from ABAP: the editor is opened with ?app_start=z2ui5_cl_pdf_editor, and the form it exports is a class printed with zabaputil_cl_util_pdf_form=>print( ) of abap-pdf.",
       "entryPoints": [],
@@ -61,7 +80,10 @@
       ],
       "branch": "main",
       "branch702": true,
-      "tags": []
+      "tags": [
+        "1.153.0",
+        "1.153.0-702"
+      ]
     },
     {
       "repo": "ui-toolkit",
@@ -115,7 +137,10 @@
       "dependsOn": [],
       "branch": "main",
       "branch702": true,
-      "tags": []
+      "tags": [
+        "1.153.0",
+        "1.153.0-702"
+      ]
     },
     {
       "repo": "rap-runtime",
@@ -136,7 +161,9 @@
       "dependsOn": [],
       "branch": "main",
       "branch702": false,
-      "tags": []
+      "tags": [
+        "1.153.0"
+      ]
     },
     {
       "repo": "custom-controls",
@@ -169,7 +196,9 @@
         "1.150.0",
         "1.150.0-702",
         "1.151.0",
-        "1.151.0-702"
+        "1.151.0-702",
+        "1.153.0",
+        "1.153.0-702"
       ]
     },
     {
@@ -181,7 +210,10 @@
       "dependsOn": [],
       "branch": "main",
       "branch702": true,
-      "tags": []
+      "tags": [
+        "1.153.0",
+        "1.153.0-702"
+      ]
     },
     {
       "repo": "embed-teams",
@@ -192,7 +224,10 @@
       "dependsOn": [],
       "branch": "main",
       "branch702": true,
-      "tags": []
+      "tags": [
+        "1.153.0",
+        "1.153.0-702"
+      ]
     },
     {
       "repo": "embed-ui5-control",
@@ -203,7 +238,9 @@
       "dependsOn": [],
       "branch": "main",
       "branch702": false,
-      "tags": []
+      "tags": [
+        "1.153.0"
+      ]
     },
     {
       "repo": "embed-webcomponent",
@@ -225,7 +262,9 @@
       "dependsOn": [],
       "branch": "main",
       "branch702": false,
-      "tags": []
+      "tags": [
+        "1.153.0"
+      ]
     },
     {
       "repo": "connector-rfc",
@@ -243,7 +282,9 @@
         "1.133.0",
         "1.134.0",
         "1.135.0",
-        "1.139.0"
+        "1.139.0",
+        "1.153.0",
+        "1.153.0-702"
       ]
     },
     {
@@ -255,7 +296,10 @@
       "dependsOn": [],
       "branch": "standard",
       "branch702": true,
-      "tags": []
+      "tags": [
+        "1.153.0",
+        "1.153.0-702"
+      ]
     },
     {
       "repo": "launchpad-kpi",
@@ -276,7 +320,9 @@
         "1.132.0",
         "1.133.0",
         "1.134.0",
-        "1.139.0"
+        "1.139.0",
+        "1.153.0",
+        "1.153.0-702"
       ]
     },
     {
@@ -294,7 +340,9 @@
         "1.150.0",
         "1.150.0-702",
         "1.151.0",
-        "1.151.0-702"
+        "1.151.0-702",
+        "1.153.0",
+        "1.153.0-702"
       ]
     },
     {
@@ -312,7 +360,10 @@
       ],
       "branch": "main",
       "branch702": true,
-      "tags": []
+      "tags": [
+        "1.153.0",
+        "1.153.0-702"
+      ]
     },
     {
       "repo": "config-management",
@@ -325,7 +376,10 @@
       "dependsOn": [],
       "branch": "main",
       "branch702": true,
-      "tags": []
+      "tags": [
+        "1.153.0",
+        "1.153.0-702"
+      ]
     },
     {
       "repo": "lock-manager",
@@ -338,7 +392,10 @@
       "dependsOn": [],
       "branch": "main",
       "branch702": true,
-      "tags": []
+      "tags": [
+        "1.153.0",
+        "1.153.0-702"
+      ]
     },
     {
       "repo": "app-admin-cockpit",
@@ -349,7 +406,10 @@
       "dependsOn": [],
       "branch": "main",
       "branch702": true,
-      "tags": []
+      "tags": [
+        "1.153.0",
+        "1.153.0-702"
+      ]
     },
     {
       "repo": "abap-pdf",
