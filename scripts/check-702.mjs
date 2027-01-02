@@ -20,7 +20,9 @@ import { fileURLToPath } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const CONFIG = '.github/abaplint/abap_702.jsonc';
-const abaplint = path.join(ROOT, 'node_modules', '.bin', 'abaplint');
+// the CLI's own file, started with node: node_modules/.bin/abaplint is a shell
+// script on Windows, which spawnSync cannot start
+const abaplint = path.join(ROOT, 'node_modules', '@abaplint', 'cli', 'abaplint');
 if (!fs.existsSync(abaplint)) {
   console.error('check-702: abaplint is not installed - run npm ci first');
   process.exit(2);
@@ -31,7 +33,7 @@ let status = 1;
 try {
   fs.cpSync(path.join(ROOT, 'src'), path.join(dir, 'src'), { recursive: true });
   fs.cpSync(path.join(ROOT, CONFIG), path.join(dir, CONFIG), { recursive: true });
-  const run = (args) => spawnSync(abaplint, args, { cwd: dir, encoding: 'utf8', maxBuffer: 1 << 28 });
+  const run = (args) => spawnSync(process.execPath, [abaplint, ...args], { cwd: dir, encoding: 'utf8', maxBuffer: 1 << 28 });
   // --fix lowers what it can; what it cannot stays an issue for the lint below
   run(['--fix', CONFIG]);
   const lint = run([CONFIG]);

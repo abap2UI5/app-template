@@ -400,3 +400,30 @@ test('rename: the placeholder it renames is the class actually in the repository
     assert.ok(fs.existsSync(path.join(ROOT, `src/${cls}.${ext}`)), `src/${cls}.${ext} is missing`);
   }
 });
+
+/* ---------------------------------------------------------------- check-702 */
+
+/* A stub stands in for abaplint (the real run clones the framework - the
+ * portability job does that), installed the way npm does it on Windows:
+ * node_modules/.bin/abaplint is there and is nothing spawnSync can start. */
+test('check-702: starts abaplint through node, not through the .bin shim', (t) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'a2ui5-702-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const put = (rel, text) => {
+    fs.mkdirSync(path.join(dir, path.dirname(rel)), { recursive: true });
+    fs.writeFileSync(path.join(dir, rel), text);
+  };
+  put('scripts/check-702.mjs', read('scripts/check-702.mjs'));
+  put('.github/abaplint/abap_702.jsonc', '{}');
+  put('src/zcl_x.clas.abap', 'x');
+  put('node_modules/.bin/abaplint', 'the shell script npm writes on Windows');
+  const stub = (issues) => put('node_modules/@abaplint/cli/abaplint',
+    `console.log('abaplint: ${issues} issue(s) found, 1 file(s) analyzed'); process.exit(process.argv.includes('--fix') ? 0 : ${issues});`);
+  const script = path.relative(path.join(ROOT, 'scripts'), path.join(dir, 'scripts/check-702.mjs'));
+  stub(0);
+  const clean = run(script);
+  assert.equal(clean.code, 0, clean.out);
+  assert.match(clean.out, /abaplint: 0 issue\(s\) found/);
+  stub(1);
+  assert.equal(run(script).code, 1, 'an issue still fails it');
+});
