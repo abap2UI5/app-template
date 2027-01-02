@@ -117,6 +117,14 @@ const olderThan = (a, b) => {
   return false;
 };
 
+/** The part of abaplint.jsonc the pin is in: the abap2UI5 entry of its
+ *  `dependencies`. "branch" is a key of every dependency, and a project that
+ *  lists an addon or a library of its own above the framework had THAT release
+ *  read as the framework pin. The whole text when no entry is recognised (a
+ *  fork's address, a brace in a comment), as before. */
+const frameworkEntry = (text) => text.match(/\{[^{}]*\}/g)
+  ?.find((entry) => /"url":\s*"https:\/\/github\.com\/abap2UI5\/abap2UI5(\.git)?\/?"/i.test(entry)) ?? text;
+
 /** The offline half: every place the release is written, read from `root`.
  *  Returns what was found, the optional places skipped, the distinct versions,
  *  and the problems - a missing required file, a required pattern that no
@@ -133,7 +141,8 @@ export function readPinSites(root = ROOT, floors = API_FLOORS) {
       problems.push(`${site.file}: gone - this gate names it as one of the places the release is written`);
       continue;
     }
-    const m = site.re.exec(fs.readFileSync(full, 'utf8'));
+    const text = fs.readFileSync(full, 'utf8');
+    const m = site.re.exec(site.file === 'abaplint.jsonc' ? frameworkEntry(text) : text);
     if (!m && site.optional) {
       skipped.push(site);
       continue;

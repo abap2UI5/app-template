@@ -134,6 +134,26 @@ test('check-pin: an optional file without the sentence is skipped; one naming an
 
 /* ----------------------------------------------------------- check-template */
 
+test('check-pin: the pin is the abap2UI5 dependency\'s, wherever it stands in the list', async (t) => {
+  const { readPinSites } = await import('../check-pin.mjs');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'a2ui5-pin-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const config = read('abaplint.jsonc');
+  const pin = /"branch": "(\d+\.\d+\.\d+)"/.exec(config)[1];
+  const library = '{ "url": "https://github.com/acme/abap-lib", "branch": "9.0.1", "folder": "/abap-lib", "files": "/src/**/*.*" }';
+  fs.copyFileSync(path.join(ROOT, 'README.md'), path.join(dir, 'README.md'));
+  // a library of the project's own, listed first, at a release of its own
+  fs.writeFileSync(path.join(dir, 'abaplint.jsonc'), config.replace('"dependencies": [', `"dependencies": [\n    ${library},`));
+  const first = readPinSites(dir);
+  assert.deepEqual(first.distinct, [pin]);
+  assert.deepEqual(first.problems, []);
+  // the framework on a branch is not pinned by the library's release tag
+  fs.writeFileSync(path.join(dir, 'abaplint.jsonc'), `{ "dependencies": [ { "url": "https://github.com/abap2UI5/abap2UI5", "branch": "main" }, ${library} ] }`);
+  const unpinned = readPinSites(dir);
+  assert.equal(unpinned.found.find((f) => f.file === 'abaplint.jsonc'), undefined);
+  assert.match(unpinned.problems[0], /abaplint\.jsonc: no release number found/);
+});
+
 test('check-template: passes on this repository', () => {
   const { code, out } = run('check-template.mjs');
   assert.equal(code, 0, out);
@@ -340,9 +360,70 @@ test('rename: rejects a name its own lint would reject', () => {
   }
 });
 
+/* In a copy: what is tested is that nothing is written. */
+test('rename: an option it does not know, a missing value or a second rename is refused, not ignored', (t) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'a2ui5-rename-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  for (const rel of ['template.json', 'package.json', 'scripts/rename.mjs', 'scripts/lib/substitute.mjs', ...SPEC.files.named]) {
+    fs.mkdirSync(path.join(dir, path.dirname(rel)), { recursive: true });
+    fs.copyFileSync(path.join(ROOT, rel), path.join(dir, rel));
+  }
+  const rename = (...args) => run(path.relative(path.join(ROOT, 'scripts'), path.join(dir, 'scripts/rename.mjs')), args);
+  const state = () => fs.readdirSync(dir, { recursive: true }).map(String).sort()
+    .map((f) => (fs.statSync(path.join(dir, f)).isFile() ? `${f}:${fs.readFileSync(path.join(dir, f), 'utf8')}` : f)).join('\n');
+  const before = state();
+  for (const [args, why] of [
+    [['--dry-run'], /unknown option --dry-run/],
+    [['--package=My App'], /unknown option --package=My App/],
+    [['My App'], /unknown option My App/],
+    [['--package', '--repo', 'x'], /--package needs a value/],
+    [['--repo'], /--repo needs a value/],
+  ]) {
+    const { code, out } = rename('--class', 'zcl_my_app', ...args);
+    assert.equal(code, 2, `${args.join(' ')}: ${out}`);
+    assert.match(out, why);
+    assert.equal(state(), before, `${args.join(' ')} wrote something`);
+  }
+  assert.equal(rename('--class', 'zcl_my_app').code, 0);
+  const renamed = state();
+  const again = rename('--class', 'zcl_other', '--package', 'P');
+  assert.equal(again.code, 2, again.out);
+  assert.equal(state(), renamed);
+  // the package text can still be set later, under the name it has now
+  assert.equal(rename('--class', 'zcl_my_app', '--package', 'P').code, 0);
+  assert.match(fs.readFileSync(path.join(dir, 'src/package.devc.xml'), 'utf8'), /<CTEXT>P</);
+});
+
 test('rename: the placeholder it renames is the class actually in the repository', () => {
   const cls = SPEC.placeholderClass;
   for (const ext of ['clas.abap', 'clas.xml']) {
     assert.ok(fs.existsSync(path.join(ROOT, `src/${cls}.${ext}`)), `src/${cls}.${ext} is missing`);
   }
+});
+
+/* ---------------------------------------------------------------- check-702 */
+
+/* A stub stands in for abaplint (the real run clones the framework - the
+ * portability job does that), installed the way npm does it on Windows:
+ * node_modules/.bin/abaplint is there and is nothing spawnSync can start. */
+test('check-702: starts abaplint through node, not through the .bin shim', (t) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'a2ui5-702-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const put = (rel, text) => {
+    fs.mkdirSync(path.join(dir, path.dirname(rel)), { recursive: true });
+    fs.writeFileSync(path.join(dir, rel), text);
+  };
+  put('scripts/check-702.mjs', read('scripts/check-702.mjs'));
+  put('.github/abaplint/abap_702.jsonc', '{}');
+  put('src/zcl_x.clas.abap', 'x');
+  put('node_modules/.bin/abaplint', 'the shell script npm writes on Windows');
+  const stub = (issues) => put('node_modules/@abaplint/cli/abaplint',
+    `console.log('abaplint: ${issues} issue(s) found, 1 file(s) analyzed'); process.exit(process.argv.includes('--fix') ? 0 : ${issues});`);
+  const script = path.relative(path.join(ROOT, 'scripts'), path.join(dir, 'scripts/check-702.mjs'));
+  stub(0);
+  const clean = run(script);
+  assert.equal(clean.code, 0, clean.out);
+  assert.match(clean.out, /abaplint: 0 issue\(s\) found/);
+  stub(1);
+  assert.equal(run(script).code, 1, 'an issue still fails it');
 });

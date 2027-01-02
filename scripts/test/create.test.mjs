@@ -185,6 +185,25 @@ test('create: the project is written into a temporary directory and renamed - a 
   assert.deepEqual(fs.readdirSync(base), ['broken']);
 });
 
+test('create: `.` fills the directory it was started in, and a new project directory has the usual mode', (t) => {
+  const base = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'a2ui5-create-')));
+  t.after(() => fs.rmSync(base, { recursive: true, force: true }));
+  const here = path.join(base, 'here');
+  fs.mkdirSync(here);
+  const before = fs.statSync(here);
+  const made = run([CREATE, '.', '--class', 'zcl_probe_app', '--from', ROOT], { cwd: here });
+  assert.equal(made.code, 0, made.out);
+  // the same directory, not a new one under its name: the shell is still in it
+  assert.equal(fs.statSync(here).ino, before.ino, 'the directory was replaced - the shell that ran this is in a deleted one');
+  assert.ok(fs.existsSync(path.join(here, 'src/zcl_probe_app.clas.abap')));
+  assert.doesNotMatch(made.out, /cd \./);
+  const other = path.join(base, 'other');
+  assert.equal(run([CREATE, other, '--class', 'zcl_probe_app', '--from', ROOT]).code, 0);
+  assert.equal(fs.statSync(other).mode & 0o777, before.mode & 0o777, 'not the 0700 of a temporary directory');
+  assert.deepEqual(tree(here), tree(other));
+  assert.deepEqual(fs.readdirSync(base).sort(), ['here', 'other']);
+});
+
 test('create: --package longer than abapGit holds is refused; the default name is the directory as npm accepts it', (t) => {
   const base = fs.mkdtempSync(path.join(os.tmpdir(), 'a2ui5-create-'));
   t.after(() => fs.rmSync(base, { recursive: true, force: true }));
@@ -228,6 +247,7 @@ test('create: the command line', () => {
   assert.throws(() => parseArgs(['--bogus', 'x']), /unknown option/);
   assert.throws(() => parseArgs(['a', 'b']), /unexpected argument/);
   assert.throws(() => parseArgs(['a', '--class']), /needs a value/);
+  assert.throws(() => parseArgs(['a', '--class', 'zcl_x', '--package', '--repo', 'r']), /--package needs a value/);
 });
 
 test('create: the package is self-contained and ships what index.mjs imports', () => {

@@ -93,7 +93,8 @@ export function parseArgs(argv) {
     else if (a.startsWith('--')) {
       const key = a.slice(2);
       if (!(key in out) || key === 'help' || key === 'dir' || key === 'agentSetup') throw new Error(`unknown option ${a}`);
-      if (i + 1 >= argv.length) throw new Error(`${a} needs a value`);
+      // an option in the value's place is a forgotten value, not a package called "--repo"
+      if (i + 1 >= argv.length || argv[i + 1].startsWith('--')) throw new Error(`${a} needs a value`);
       out[key] = argv[++i];
     } else if (out.dir === undefined) out.dir = a;
     else throw new Error(`unexpected argument ${a}`);
@@ -208,8 +209,7 @@ export function targetProblem(dir) {
 export function nextSteps(dir, newClass) {
   return `
 Done. Next:
-
-  cd ${dir}
+${path.resolve(dir) === process.cwd() ? '' : `\n  cd ${dir}`}
   npm ci                          # the two gates, from the lockfile
   npx playwright install chromium # once - only the render gate needs a browser
   npm run check                   # abaplint + abap2UI5-linter, expect 0 issues
@@ -223,34 +223,44 @@ an app, and where the full guide is; README.md is yours to write.
 }
 
 /**
- * The project written into a temporary directory next to `dir` and renamed to
- * `dir` at the end, so a failure half-way (a full disk, a name the file system
- * refuses) leaves no half project behind - the temporary directory is removed
- * and `dir` is as it was. Every file has to land inside the project.
+ * The project written into a temporary directory and moved to `dir` at the
+ * end, so a failure half-way (a full disk, a name the file system refuses)
+ * leaves no half project behind - the temporary directory is removed and
+ * `dir` is as it was. Every file has to land inside the project.
+ *
+ * An empty directory that is already there is FILLED, never replaced: with
+ * `npm create abap2ui5-app@latest .` it is the directory the user's shell is
+ * in, and a shell left in a deleted one fails on its next command (on Windows
+ * the delete itself fails).
  */
 export function writeProject(dir, files) {
-  const parent = path.dirname(dir);
-  fs.mkdirSync(parent, { recursive: true });
-  const tmp = fs.mkdtempSync(path.join(parent, `.${path.basename(dir)}.create-`));
   const existed = fs.existsSync(dir);
+  const parent = path.dirname(dir);
+  if (!existed) fs.mkdirSync(parent, { recursive: true });
+  const tmp = fs.mkdtempSync(path.join(existed ? dir : parent, `.${path.basename(dir)}.create-`));
+  // mkdtemp makes its directory 0700, and a mode travels with a rename - so
+  // the project is a directory of its own in there, with the user's umask
+  const stage = path.join(tmp, 'project');
+  const moved = [];
   try {
+    fs.mkdirSync(stage);
     for (const f of files) {
-      const target = path.resolve(tmp, f.path);
-      if (pathProblem(f.path) || !target.startsWith(tmp + path.sep)) throw new Error(`${f.path} would land outside the project`);
+      const target = path.resolve(stage, f.path);
+      if (pathProblem(f.path) || !target.startsWith(stage + path.sep)) throw new Error(`${f.path} would land outside the project`);
       fs.mkdirSync(path.dirname(target), { recursive: true });
       fs.writeFileSync(target, f.bytes);
     }
-    // an empty directory the user made for it gives way to the finished one
-    if (existed) fs.rmdirSync(dir);
-    try {
-      fs.renameSync(tmp, dir);
-    } catch (err) {
-      if (existed && !fs.existsSync(dir)) fs.mkdirSync(dir);
-      throw err;
-    }
+    if (existed) {
+      for (const name of fs.readdirSync(stage)) {
+        fs.renameSync(path.join(stage, name), path.join(dir, name));
+        moved.push(path.join(dir, name));
+      }
+    } else fs.renameSync(stage, dir);
   } catch (err) {
-    fs.rmSync(tmp, { recursive: true, force: true });
+    for (const at of moved) fs.rmSync(at, { recursive: true, force: true });
     throw err;
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
   }
 }
 

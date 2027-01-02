@@ -42,17 +42,34 @@ const OLD_CLASS = SPEC.placeholderClass;
 const SUBS = SPEC.substitutions;
 
 const argv = process.argv.slice(2);
-const flag = (name) => {
-  const i = argv.indexOf(`--${name}`);
-  return i === -1 ? undefined : argv[i + 1];
-};
-const DRY = argv.includes('--dry');
+/* Read strictly, because this writes: an option it does not know used to be
+ * ignored, so `--dry-run` rewrote the tree and `--package="My App"` was lost
+ * without a word - and `--package --repo x` called the package "--repo". */
+const options = {};
+for (let i = 0; i < argv.length; i++) {
+  const name = argv[i].replace(/^--/, '');
+  if (argv[i] === '--dry') options.dry = true;
+  else if (argv[i] === '--help' || argv[i] === '-h') options.help = true;
+  else if (argv[i].startsWith('--') && ['class', 'package', 'repo'].includes(name)) {
+    const value = argv[++i];
+    if (value === undefined || value.startsWith('--')) {
+      console.error(`rename: --${name} needs a value - nothing was written`);
+      process.exit(2);
+    }
+    options[name] = value;
+  } else {
+    console.error(`rename: unknown option ${argv[i]} (known: --class, --package, --repo, each followed by its value, and --dry) - nothing was written`);
+    process.exit(2);
+  }
+}
+const flag = (name) => options[name];
+const DRY = options.dry === true;
 
 const newClass = (flag('class') || '').toLowerCase();
 const newPackage = flag('package');
 const newRepo = flag('repo');
 
-if (!newClass) {
+if (!newClass || options.help) {
   console.error(`usage: node scripts/rename.mjs --class <zcl_your_app> [--package "Your App"] [--repo your-app]
 
   --class    the app class, lower case. Must match this repository's
@@ -61,7 +78,7 @@ if (!newClass) {
   --package  the ABAP package description shown in abapGit (CTEXT)
   --repo     the repository name recorded in .abapgit.xml
   --dry      print what would change, write nothing`);
-  process.exit(2);
+  process.exit(options.help ? 0 : 2);
 }
 const refused = classNameProblem(newClass, SUBS.class);
 if (refused) {
@@ -70,6 +87,15 @@ if (refused) {
 }
 if (newClass === OLD_CLASS) {
   console.error('rename: that is the name it already has');
+  process.exit(2);
+}
+
+/* The placeholder is gone after the first run. A second one with another class
+ * found nothing to rename and still reported "zcl_app_001 -> <class>"; one
+ * with the class it was renamed to may still change --package and --repo. */
+const sourceOf = (cls) => join(ROOT, `src/${cls}.clas.abap`);
+if (!existsSync(sourceOf(OLD_CLASS)) && !existsSync(sourceOf(newClass))) {
+  console.error(`rename: there is no src/${OLD_CLASS}.clas.abap any more - this renames the template's placeholder, once. Nothing was written`);
   process.exit(2);
 }
 
