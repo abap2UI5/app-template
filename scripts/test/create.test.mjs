@@ -247,6 +247,7 @@ test('create: the command line', () => {
   assert.throws(() => parseArgs(['--bogus', 'x']), /unknown option/);
   assert.throws(() => parseArgs(['a', 'b']), /unexpected argument/);
   assert.throws(() => parseArgs(['a', '--class']), /needs a value/);
+  assert.throws(() => parseArgs(['a', '--class', 'zcl_x', '--package', '--repo', 'r']), /--package needs a value/);
 });
 
 test('create: the package is self-contained and ships what index.mjs imports', () => {

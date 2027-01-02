@@ -340,6 +340,40 @@ test('rename: rejects a name its own lint would reject', () => {
   }
 });
 
+/* In a copy: what is tested is that nothing is written. */
+test('rename: an option it does not know, a missing value or a second rename is refused, not ignored', (t) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'a2ui5-rename-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  for (const rel of ['template.json', 'package.json', 'scripts/rename.mjs', 'scripts/lib/substitute.mjs', ...SPEC.files.named]) {
+    fs.mkdirSync(path.join(dir, path.dirname(rel)), { recursive: true });
+    fs.copyFileSync(path.join(ROOT, rel), path.join(dir, rel));
+  }
+  const rename = (...args) => run(path.relative(path.join(ROOT, 'scripts'), path.join(dir, 'scripts/rename.mjs')), args);
+  const state = () => fs.readdirSync(dir, { recursive: true }).map(String).sort()
+    .map((f) => (fs.statSync(path.join(dir, f)).isFile() ? `${f}:${fs.readFileSync(path.join(dir, f), 'utf8')}` : f)).join('\n');
+  const before = state();
+  for (const [args, why] of [
+    [['--dry-run'], /unknown option --dry-run/],
+    [['--package=My App'], /unknown option --package=My App/],
+    [['My App'], /unknown option My App/],
+    [['--package', '--repo', 'x'], /--package needs a value/],
+    [['--repo'], /--repo needs a value/],
+  ]) {
+    const { code, out } = rename('--class', 'zcl_my_app', ...args);
+    assert.equal(code, 2, `${args.join(' ')}: ${out}`);
+    assert.match(out, why);
+    assert.equal(state(), before, `${args.join(' ')} wrote something`);
+  }
+  assert.equal(rename('--class', 'zcl_my_app').code, 0);
+  const renamed = state();
+  const again = rename('--class', 'zcl_other', '--package', 'P');
+  assert.equal(again.code, 2, again.out);
+  assert.equal(state(), renamed);
+  // the package text can still be set later, under the name it has now
+  assert.equal(rename('--class', 'zcl_my_app', '--package', 'P').code, 0);
+  assert.match(fs.readFileSync(path.join(dir, 'src/package.devc.xml'), 'utf8'), /<CTEXT>P</);
+});
+
 test('rename: the placeholder it renames is the class actually in the repository', () => {
   const cls = SPEC.placeholderClass;
   for (const ext of ['clas.abap', 'clas.xml']) {

@@ -93,7 +93,8 @@ export function parseArgs(argv) {
     else if (a.startsWith('--')) {
       const key = a.slice(2);
       if (!(key in out) || key === 'help' || key === 'dir' || key === 'agentSetup') throw new Error(`unknown option ${a}`);
-      if (i + 1 >= argv.length) throw new Error(`${a} needs a value`);
+      // an option in the value's place is a forgotten value, not a package called "--repo"
+      if (i + 1 >= argv.length || argv[i + 1].startsWith('--')) throw new Error(`${a} needs a value`);
       out[key] = argv[++i];
     } else if (out.dir === undefined) out.dir = a;
     else throw new Error(`unexpected argument ${a}`);
