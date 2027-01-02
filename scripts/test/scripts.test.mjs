@@ -134,6 +134,26 @@ test('check-pin: an optional file without the sentence is skipped; one naming an
 
 /* ----------------------------------------------------------- check-template */
 
+test('check-pin: the pin is the abap2UI5 dependency\'s, wherever it stands in the list', async (t) => {
+  const { readPinSites } = await import('../check-pin.mjs');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'a2ui5-pin-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const config = read('abaplint.jsonc');
+  const pin = /"branch": "(\d+\.\d+\.\d+)"/.exec(config)[1];
+  const library = '{ "url": "https://github.com/acme/abap-lib", "branch": "9.0.1", "folder": "/abap-lib", "files": "/src/**/*.*" }';
+  fs.copyFileSync(path.join(ROOT, 'README.md'), path.join(dir, 'README.md'));
+  // a library of the project's own, listed first, at a release of its own
+  fs.writeFileSync(path.join(dir, 'abaplint.jsonc'), config.replace('"dependencies": [', `"dependencies": [\n    ${library},`));
+  const first = readPinSites(dir);
+  assert.deepEqual(first.distinct, [pin]);
+  assert.deepEqual(first.problems, []);
+  // the framework on a branch is not pinned by the library's release tag
+  fs.writeFileSync(path.join(dir, 'abaplint.jsonc'), `{ "dependencies": [ { "url": "https://github.com/abap2UI5/abap2UI5", "branch": "main" }, ${library} ] }`);
+  const unpinned = readPinSites(dir);
+  assert.equal(unpinned.found.find((f) => f.file === 'abaplint.jsonc'), undefined);
+  assert.match(unpinned.problems[0], /abaplint\.jsonc: no release number found/);
+});
+
 test('check-template: passes on this repository', () => {
   const { code, out } = run('check-template.mjs');
   assert.equal(code, 0, out);
